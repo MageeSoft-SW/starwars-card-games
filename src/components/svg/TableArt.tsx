@@ -3,11 +3,11 @@ import { CARD_H, CARD_W, CARD_WIDTHS, DEF, type CardSize } from './theme';
 import { CardBack } from './CardBack';
 
 /** Empty board slot: dashed holo outline with a faint index number. */
-export const BoardSlot: React.FC<{ index: number; size?: CardSize; highlight?: boolean }> = ({ index, size = 'small', highlight }) => {
-  const w = CARD_WIDTHS[size];
+export const BoardSlot: React.FC<{ index: number; size?: CardSize; width?: number | string; highlight?: boolean }> = ({ index, size = 'small', width, highlight }) => {
+  const w = width ?? CARD_WIDTHS[size];
   const stroke = highlight ? '#7fd8ff' : '#7fa4c8';
   return (
-    <svg viewBox={`0 0 ${CARD_W} ${CARD_H}`} width={w} height={(w * CARD_H) / CARD_W} aria-hidden="true">
+    <svg viewBox={`0 0 ${CARD_W} ${CARD_H}`} style={{ width: w, aspectRatio: `${CARD_W} / ${CARD_H}`, display: 'block' }} aria-hidden="true">
       <rect x="3" y="3" width={CARD_W - 6} height={CARD_H - 6} rx="8" fill="#0b1422" fillOpacity="0.55" />
       <rect
         x="3" y="3" width={CARD_W - 6} height={CARD_H - 6} rx="8" fill="none"

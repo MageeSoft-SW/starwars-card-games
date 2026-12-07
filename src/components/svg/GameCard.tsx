@@ -4,8 +4,8 @@ import './svgCards.css';
 
 interface GameCardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> {
   size?: CardSize;
-  /** Explicit pixel width (overrides size). Height follows the 5:7 card ratio. */
-  width?: number;
+  /** Explicit width (px number or any CSS length, e.g. clamp()). Height follows the 5:7 card ratio. */
+  width?: number | string;
   interactive?: boolean;
   disabled?: boolean;
   used?: boolean;
@@ -35,7 +35,7 @@ export const GameCard = React.forwardRef<HTMLDivElement, GameCardProps>(
       <div
         ref={ref}
         className={classes}
-        style={{ width: w, height: (w * CARD_H) / CARD_W }}
+        style={{ width: w, aspectRatio: `${CARD_W} / ${CARD_H}` }}
         role={interactive ? 'button' : 'img'}
         aria-label={label}
         aria-disabled={interactive ? Boolean(disabled || used) : undefined}

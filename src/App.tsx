@@ -31,7 +31,6 @@ import AppNavigation from './components/AppNavigation';
 import { AudioPlayer } from './components/AudioPlayer';
 import { NotificationProvider } from './components/NotificationSystem';
 import { MultiplayerProvider, useMultiplayer } from './contexts/MultiplayerContext';
-import { useNotifications } from './hooks/useNotifications';
 import PazaakRules from './games/pazaak/PazaakRules.tsx';
 import { SvgDefs } from './components/svg';
 
@@ -147,7 +146,6 @@ const AppContent = () => {
     setViewMode(viewMode === 'normal' ? 'sidebar' : 'normal');
   };
 
-    const { showToast } = useNotifications();
     const multiplayer = useMultiplayer();
 
     const renderGameMenu = () => (
@@ -169,28 +167,14 @@ const AppContent = () => {
                   <Button
                     appearance="primary"
                     icon={<Bot24Regular />}
-                    onClick={() => {
-                      handleGameSelect('pazaak');
-                      showToast({
-                        type: 'success',
-                        title: 'Game Starting',
-                        message: 'Loading Pazaak vs AI...'
-                      });
-                    }}
+                    onClick={() => handleGameSelect('pazaak')}
                   >
                     Play vs AI
                   </Button>
                   <Button
                     appearance="secondary"
                     icon={<Group24Regular />}
-                    onClick={() => {
-                      handleGameSelect('pazaak-multiplayer');
-                      showToast({
-                        type: 'success',
-                        title: 'Multiplayer Starting',
-                        message: 'Loading Pazaak Multiplayer...'
-                      });
-                    }}
+                    onClick={() => handleGameSelect('pazaak-multiplayer')}
                   >
                     Multiplayer
                   </Button>
@@ -307,6 +291,8 @@ const AppContent = () => {
             </Button>
           </div>
           <div className={styles.headerRight}>
+            <AudioPlayer title="Music" autoPlay={true} loop={true} volume={0.3} />
+
             {/* Settings Menu */}
             <Menu>
               <MenuTrigger disableButtonEnhancement>
@@ -360,12 +346,6 @@ function App() {
           <div className={styles.appContainer}>
             <SvgDefs />
             <AppContent />
-            <AudioPlayer 
-              title="Card Game Music"
-              autoPlay={true}
-              loop={true}
-              volume={0.3}
-            />
           </div>
         </MultiplayerProvider>
       </NotificationProvider>

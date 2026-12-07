@@ -1,19 +1,12 @@
 .audio-player {
   display: flex;
   align-items: center;
-  gap: 8px;
-  position: fixed;
-  bottom: 20px;
-  right: 20px;
-  background: rgba(0, 0, 0, 0.8);
-  padding: 8px 12px;
-  border-radius: 6px;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  z-index: 1000;
+  gap: 2px;
+  /* Lives inline in the app header (it used to float over the game and cover buttons) */
 }
 
 .audio-player-text {
-  opacity: 0.7;
-  color: white;
+  opacity: 0.75;
+  margin-left: 4px;
+  white-space: nowrap;
 }

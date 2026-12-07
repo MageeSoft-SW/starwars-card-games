@@ -124,7 +124,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
 
       {/* Toast Container */}
       <div className={styles.toasterContainer}>
-        <Toaster toasterId="notification-toaster" />
+        <Toaster toasterId="notification-toaster" position="top-end" offset={{ vertical: 72 }} />
       </div>
 
       {children}

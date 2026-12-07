@@ -7,3 +7,4 @@ export { CreditChip, SetMarkers } from './CreditChip';
 export { BoardSlot, DeckStack, TableSurface } from './TableArt';
 export { ACCENTS, CARD_W, CARD_H, CARD_WIDTHS, type Accent, type CardSize } from './theme';
 export { CHIP_COLORS, type ChipColorName } from './chipColors';
+export { FLUID_TYPE } from './fluidType';
