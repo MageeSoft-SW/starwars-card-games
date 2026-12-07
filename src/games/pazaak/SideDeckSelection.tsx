@@ -15,7 +15,7 @@ import PazaakCardComponent from '../../components/PazaakCard';
 import { describeCardForA11y } from '../../components/pazaakCardText';
 import { FLUID_TYPE, TableSurface } from '../../components/svg';
 import type { SideCard } from './types';
-import { soundEffects } from '../../utils/soundEffects';
+import { sfx } from '../../audio/sfx';
 
 interface SideDeckSelectionProps {
   playerName: string;
@@ -272,7 +272,7 @@ const SideDeckSelection: React.FC<SideDeckSelectionProps> = ({ playerName, sideC
 
   const confirm = () => {
     if (selectedIds.length !== DECK_SIZE) return;
-    soundEffects.playShuffle();
+    sfx.shuffle();
     onSelectionComplete(selectedIds);
   };
 

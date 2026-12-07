@@ -30,6 +30,10 @@ import { useMultiplayer } from '../../contexts/MultiplayerContext';
 import RoundHistory from '../../components/RoundHistory';
 import type { GameState } from './types';
 import ActionLog from '../../components/ActionLog';
+import ResultBanner from '../../components/ResultBanner';
+import { BustIcon, DroidIcon, ThinkingIcon, VictoryIcon, VoidIcon } from '../../components/icons/GameIcons';
+import { sfx } from '../../audio/sfx';
+import { useNewEntries } from '../../audio/useNewEntries';
 import { BoardSlot, CardBack, DeckStack, FLUID_TYPE, GameCard, SetMarkers, TableSurface } from '../../components/svg';
 
 // Fluid card sizes: bounded by both viewport width and height so the table fits any screen
@@ -437,15 +441,22 @@ const useStyles = makeStyles({
   },
   gameOverOverlay: {
     position: 'absolute',
-    top: '50%',
-    left: '50%',
-    transform: 'translate(-50%, -50%)',
+    inset: 0,
     zIndex: 1000,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(2, 5, 10, 0.6)',
+    backdropFilter: 'blur(3px)',
   },
   gameOverCard: {
-    padding: tokens.spacingVerticalXL,
+    padding: 'clamp(20px, 2vw, 48px)',
     textAlign: 'center',
-    minWidth: '300px',
+    minWidth: 'clamp(300px, 24vw, 640px)',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: tokens.spacingVerticalM,
   },
   playAgainButton: {
     marginTop: tokens.spacingVerticalM,
@@ -572,6 +583,41 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
       ? multiplayer.state.gameState
       : localGameState;
 
+  // ---- Sound: react to game events (the engine itself is silent) ----
+  const localPlayerId = multiplayer.state.gamePhase === 'playing'
+    ? (multiplayer.state.isHost ? 'player-0' : 'player-1')
+    : gameState?.players.find(p => p.id !== 'ai-player')?.id;
+
+  useNewEntries(gameState?.actionHistory, e => `${e.ts}|${e.playerId}|${e.action}|${e.detail ?? ''}|${e.scoreAfter ?? ''}`, e => {
+    switch (e.action) {
+      case 'draw': sfx.cardDraw(); break;
+      case 'side':
+        sfx.sideCard();
+        if (e.playerId === 'ai-player') sfx.droid();
+        break;
+      case 'stand': sfx.stand(); break;
+      case 'endTurn': sfx.endTurn(); break;
+      case 'bust': sfx.bust(); break;
+      case 'autoStand':
+      case 'fullBoard': sfx.perfect(); break;
+    }
+  });
+
+  useNewEntries(gameState?.roundResults, r => `${r.roundNumber}|${JSON.stringify(r.playerScores)}|${r.winnerId ?? 'void'}`, r => {
+    if (r.isVoid) sfx.voided();
+    else if (r.winnerId === localPlayerId) sfx.win();
+    else sfx.lose();
+  });
+
+  const prevTurnRef = React.useRef<string | undefined>(undefined);
+  const currentTurnId = gameState?.gamePhase === 'playing' ? gameState.players[gameState.currentPlayerIndex]?.id : undefined;
+  useEffect(() => {
+    if (currentTurnId && currentTurnId === localPlayerId && prevTurnRef.current && prevTurnRef.current !== localPlayerId) {
+      sfx.yourTurn();
+    }
+    prevTurnRef.current = currentTurnId;
+  }, [currentTurnId, localPlayerId]);
+
   // Auto-process AI turns when it's the AI's turn
   useEffect(() => {
     if (!game || !gameState) return;
@@ -638,7 +684,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
   }, [game, gameState, gameMode, multiplayer]);
 
   const handleUseSideCard = useCallback((cardId: string) => {
-    console.log('🎴 handleUseSideCard called with:', cardId);
+    console.log('handleUseSideCard called with:', cardId);
 
     if (gameMode === 'multiplayer' && multiplayer.state.isConnected) {
       multiplayer.sendGameAction({ type: 'useSideCard', cardId });
@@ -647,27 +693,27 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
 
     if (game && gameState) {
       const currentPlayer = gameState.players[gameState.currentPlayerIndex];
-      console.log('🎴 Current player:', currentPlayer.name, 'id:', currentPlayer.id);
+      console.log('Current player:', currentPlayer.name, 'id:', currentPlayer.id);
 
       if (currentPlayer.id !== 'ai-player') {
         const sideCard = currentPlayer.dealtSideCards.find(c => c.id === cardId);
-        console.log('🎴 Side card found:', sideCard);
-        console.log('🎴 Side card variant:', sideCard?.variant);
+        console.log('Side card found:', sideCard);
+        console.log('Side card variant:', sideCard?.variant);
 
         if (sideCard && (sideCard.variant === 'dual' || sideCard.variant === 'tiebreaker' || sideCard.variant === 'variable')) {
           // Dialog will be handled by the DualCardSelection component wrapper
-          console.log('🎴 Dual card click - dialog will be handled by DualCardSelection component');
+          console.log('Dual card click - dialog will be handled by DualCardSelection component');
         } else {
           // For non-dual cards, use with default positive modifier
-          console.log('🎴 Using side card directly:', sideCard);
+          console.log('Using side card directly:', sideCard);
           const newState = game.useSideCard(currentPlayer.id, cardId, 'positive');
           setGameState(newState);
         }
       } else {
-        console.log('🎴 Not human player turn, ignoring click');
+        console.log('Not human player turn, ignoring click');
       }
     } else {
-      console.log('🎴 Game or gameState not available');
+      console.log('Game or gameState not available');
     }
   }, [game, gameState, gameMode, multiplayer]);
 
@@ -915,7 +961,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
 
   // Handle multiplayer mode
   if (gameMode === 'multiplayer') {
-    console.log('🎮 PazaakGameLayout multiplayer mode - state check:', {
+    console.log('PazaakGameLayout multiplayer mode - state check:', {
       isConnected: multiplayer.state.isConnected,
       gamePhase: multiplayer.state.gamePhase,
       connectedPlayers: multiplayer.state.connectedPlayers,
@@ -925,7 +971,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
 
     // Check if we have an active multiplayer connection
     if (!multiplayer.state.isConnected) {
-      console.log('❌ No multiplayer connection - redirecting to error screen');
+      console.log('No multiplayer connection - redirecting to error screen');
       return (
         <div className={styles.gameContainer}>
           <div className={styles.menuContainer}>
@@ -1208,7 +1254,11 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
               {mState.gamePhase === 'roundEnd' && (
                 <div className={styles.gameOverOverlay}>
                   <Card className={styles.gameOverCard}>
-                    <Title3>Round {mState.round} Complete</Title3>
+                    <ResultBanner
+                      icon={<VictoryIcon size="55%" />}
+                      tone="gold"
+                      title={`Round ${mState.round} complete`}
+                    />
                     <Button appearance="primary" size="large" onClick={() => multiplayer.sendGameAction({ type: 'nextRound' })} className={styles.playAgainButton}>Next Round</Button>
                   </Card>
                 </div>
@@ -1216,8 +1266,12 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
               {mState.gamePhase === 'gameEnd' && mState.winner && (
                 <div className={styles.gameOverOverlay}>
                   <Card className={styles.gameOverCard}>
-                    <Title3>🎉 Game Over! 🎉</Title3>
-                    <Text size={500} weight="bold" className={styles.winnerText}>{mState.winner.name} Wins!</Text>
+                    <ResultBanner
+                      icon={<VictoryIcon size="55%" />}
+                      tone="gold"
+                      title="Match over"
+                      subtitle={`${mState.winner.name} wins the match`}
+                    />
                     <div className={styles.newGameActions}>
                       {multiplayer.state.isHost && (
                         <Button appearance="primary" size="large" onClick={() => multiplayer.restartGame()} className={styles.playAgainButton}>New Game</Button>
@@ -1297,7 +1351,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
   );
 
   // Debug logging for multiplayer troubleshooting
-  console.log('🎮 PazaakGameLayout state check:', {
+  console.log('PazaakGameLayout state check:', {
     gamePhase: gameState.gamePhase,
     humanPlayerSelectedCards: humanPlayer.selectedSideCards.length,
     humanPlayerDealtCards: humanPlayer.dealtSideCards.length,
@@ -1515,15 +1569,15 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
             {/* AI Feedback Section */}
             {currentPlayer.id === 'ai-player' && gameState.gamePhase === 'playing' && (
               <div className={styles.aiThinking}>
-                <Text size={300} weight="semibold">
-                  🤖 AI is thinking...
+                <Text size={300} weight="semibold" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5em' }}>
+                  <DroidIcon /> Computer is thinking <ThinkingIcon />
                 </Text>
               </div>
             )}
             {gameState.aiLastAction && (
               <div className={styles.aiAction}>
-                <Text size={300} weight="semibold">
-                  {gameState.aiLastAction}
+                <Text size={300} weight="semibold" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5em' }}>
+                  <DroidIcon /> {gameState.aiLastAction}
                 </Text>
               </div>
             )}
@@ -1619,29 +1673,29 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
         {gameState.gamePhase === 'roundEnd' && (
           <div className={styles.gameOverOverlay}>
             <Card className={styles.gameOverCard}>
-              <Title3>
-                {(() => {
-                  const lastResult = gameState.roundResults[gameState.roundResults.length - 1];
-                  if (lastResult?.isVoid) {
-                    return `🔄 Round ${gameState.round} - Void! 🔄`;
-                  }
-                  return `🎯 Round ${gameState.round} Complete! 🎯`;
-                })()}
-              </Title3>
-              {gameState.roundResults.length > 0 && (
-                <Text size={400} className={styles.winnerText}>
-                  {(() => {
-                    const lastResult = gameState.roundResults[gameState.roundResults.length - 1];
-                    if (lastResult.isVoid) return 'Round was void - tied without tiebreaker! Round will be restarted.';
-                    if (lastResult.isDraw) return 'Round was a draw!';
-                    if (lastResult.winnerId) {
-                      const winner = gameState.players.find(p => p.id === lastResult.winnerId);
-                      return `${winner?.name} wins the round!`;
-                    }
-                    return 'Round complete!';
-                  })()}
-                </Text>
-              )}
+              {(() => {
+                const lastResult = gameState.roundResults[gameState.roundResults.length - 1];
+                if (!lastResult || lastResult.isVoid) {
+                  return (
+                    <ResultBanner
+                      icon={<VoidIcon size="55%" />}
+                      tone="neutral"
+                      title={`Round ${gameState.round} void`}
+                      subtitle="Tied with no tiebreaker. The round will be replayed."
+                    />
+                  );
+                }
+                const winner = gameState.players.find(p => p.id === lastResult.winnerId);
+                const youWon = winner?.id === humanPlayer.id;
+                return (
+                  <ResultBanner
+                    icon={youWon ? <VictoryIcon size="55%" /> : <BustIcon size="55%" />}
+                    tone={youWon ? 'gold' : 'bad'}
+                    title={youWon ? `You win round ${gameState.round}` : `${winner?.name ?? 'Opponent'} wins round ${gameState.round}`}
+                    subtitle={`${humanPlayer.name} ${lastResult.playerScores[humanPlayer.id]} · ${aiPlayer?.name ?? 'Opponent'} ${aiPlayer ? lastResult.playerScores[aiPlayer.id] : ''}`}
+                  />
+                );
+              })()}
               <Button
                 appearance="primary"
                 size="large"
@@ -1661,13 +1715,12 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
         {gameState.gamePhase === 'gameEnd' && gameState.winner && (
           <div className={styles.gameOverOverlay}>
             <Card className={styles.gameOverCard}>
-              <Title3>🎉 Game Over! 🎉</Title3>
-              <Text size={500} weight="bold" className={styles.winnerText}>
-                {gameState.winner.name} Wins!
-              </Text>
-              <Text size={300}>
-                First to win 3 rounds wins the game!
-              </Text>
+              <ResultBanner
+                icon={<VictoryIcon size="55%" />}
+                tone={gameState.winner.id === humanPlayer.id ? 'gold' : 'bad'}
+                title={gameState.winner.id === humanPlayer.id ? 'You win the match' : `${gameState.winner.name} wins the match`}
+                subtitle={`Sets ${gameState.players.map(p => `${p.name} ${p.sets}`).join(' · ')}`}
+              />
               <Button
                 appearance="primary"
                 size="large"

@@ -2,7 +2,6 @@
 
 import type { PazaakCard, SideCard, Player, GameState, RoundResult } from './types';
 import { PazaakAI } from './aiLogic';
-import { soundEffects } from '../../utils/soundEffects';
 
 export class PazaakGame {
   private state: GameState;
@@ -289,19 +288,19 @@ export class PazaakGame {
       case 'draw': {
         if (this.state.turnHasDrawn) {
           // Defensive: the AI may never draw twice in a turn
-          this.recordAIAction(`➡️ Ending turn at ${currentPlayer.score}`);
+          this.recordAIAction(`Ending turn at ${currentPlayer.score}`);
           return this.endTurn(currentPlayer.id);
         }
         const result = this.dealCard(currentPlayer.id);
         const drawn = currentPlayer.hand[currentPlayer.hand.length - 1];
-        if (drawn) this.recordAIAction(`🎴 Drew ${drawn.value} (Score: ${currentPlayer.score})`);
+        if (drawn) this.recordAIAction(`Drew ${drawn.value} (score ${currentPlayer.score})`);
         return result;
       }
       case 'stand':
-        this.recordAIAction(currentPlayer.score > 20 ? `💥 Bust at ${currentPlayer.score}` : `✋ Standing at ${currentPlayer.score}`);
+        this.recordAIAction(currentPlayer.score > 20 ? `Bust at ${currentPlayer.score}` : `Standing at ${currentPlayer.score}`);
         return this.stand(currentPlayer.id);
       case 'endTurn':
-        this.recordAIAction(currentPlayer.score > 20 ? `💥 Bust at ${currentPlayer.score}` : `➡️ Ending turn at ${currentPlayer.score}`);
+        this.recordAIAction(currentPlayer.score > 20 ? `Bust at ${currentPlayer.score}` : `Ending turn at ${currentPlayer.score}`);
         return this.endTurn(currentPlayer.id);
       case 'useSideCard': {
         const sideCard = currentPlayer.dealtSideCards.find(c => c.id === decision.cardId && !c.isUsed);
@@ -352,8 +351,6 @@ export class PazaakGame {
       this.state.mainDeck = this.createMainDeck();
     }
 
-    soundEffects.playDrawStand();
-
     const card = this.state.mainDeck.pop()!;
     player.hand.push(card);
     player.score = this.calculateScore(player);
@@ -363,7 +360,7 @@ export class PazaakGame {
     this.log(player, 'draw', `${card.value}`);
 
     if (player.id === 'ai-player') {
-      this.state.aiLastAction = `🎴 Drew ${card.value} → Total: ${player.score}`;
+      this.state.aiLastAction = `Drew ${card.value} (score ${player.score})`;
     }
 
     // Going over 20 is NOT an immediate bust: the player may still play a side card this turn
@@ -383,7 +380,7 @@ export class PazaakGame {
     if (player.score === 20) {
       player.isStanding = true;
       this.log(player, 'autoStand', '20');
-      if (player.id === 'ai-player') this.state.aiLastAction = `🎯 Perfect 20! Standing.`;
+      if (player.id === 'ai-player') this.state.aiLastAction = `Perfect 20, standing`;
       this.endTurnInternal();
       return this.getState();
     }
@@ -407,7 +404,7 @@ export class PazaakGame {
   private bust(player: Player): GameState {
     player.isStanding = true;
     this.log(player, 'bust', `${player.score}`);
-    if (player.id === 'ai-player') this.state.aiLastAction = `💥 Busted with ${player.score}!`;
+    if (player.id === 'ai-player') this.state.aiLastAction = `Busted with ${player.score}`;
     return this.endRound();
   }
 
@@ -505,7 +502,6 @@ export class PazaakGame {
     }
     if (player.score > 20) return this.bust(player);
 
-    soundEffects.playDrawStand();
     player.isStanding = true;
     this.log(player, 'stand');
     this.endTurnInternal();
@@ -601,7 +597,6 @@ export class PazaakGame {
     if (winner) {
       winner.sets++;
       roundResult.winnerId = winner.id;
-      if (winner.id !== 'ai-player') soundEffects.playWin();
     } else {
       roundResult.isVoid = true;
     }

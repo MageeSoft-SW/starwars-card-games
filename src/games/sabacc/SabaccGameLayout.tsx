@@ -25,6 +25,14 @@ import {
   TableSurface,
 } from '../../components/svg';
 import { SabaccGame } from './gameLogic';
+import { GameLog, type LogEntry, type LogTone } from '../../components/GameLog';
+import ResultBanner from '../../components/ResultBanner';
+import {
+  BustIcon, CheckIcon, ChipsIcon, DealIcon, DiceIcon, DotIcon, GainIcon, JunkIcon, RaiseIcon,
+  ShiftIcon, ShuffleIcon, StandIcon, SwapIcon, ThinkingIcon, VictoryIcon,
+} from '../../components/icons/GameIcons';
+import { sfx } from '../../audio/sfx';
+import { useNewEntries } from '../../audio/useNewEntries';
 import { legalActions } from './engine';
 import { evaluateHand } from './handEvaluator';
 import { describeCard } from './deck';
@@ -39,6 +47,32 @@ const AI_NAMES = ['Lando-bot K7', 'Vexa Toll', 'Grakkus Mor', 'Ilo Venn', 'Durga
 const AI_DELAY_MS = 900;
 /** Chip stacks are drawn in px; scale them with the viewport width at mount. */
 const chipSize = () => (typeof window === 'undefined' ? 44 : Math.round(Math.min(110, Math.max(36, window.innerWidth * 0.03))));
+
+type LogItem = SabaccState['actionHistory'][number];
+
+/** Icon, tone and sound for each table-log action. */
+function logStyle(e: LogItem): { icon: React.ReactNode; tone: LogTone; sound?: () => void } {
+  switch (e.action) {
+    case 'Gains': return { icon: <GainIcon />, tone: 'brand', sound: () => sfx.cardDraw() };
+    case 'Buys': return { icon: <GainIcon />, tone: 'gold', sound: () => { sfx.cardPlace(); sfx.chips(1); } };
+    case 'Swaps': return { icon: <SwapIcon />, tone: 'brand', sound: () => sfx.cardPlace() };
+    case 'Stands': return { icon: <StandIcon />, tone: 'neutral', sound: () => sfx.click() };
+    case 'Checks': return { icon: <CheckIcon />, tone: 'neutral', sound: () => sfx.click() };
+    case 'Calls': return { icon: <ChipsIcon />, tone: 'gold', sound: () => sfx.chips(2) };
+    case 'Bets':
+    case 'Raises': return { icon: <RaiseIcon />, tone: 'gold', sound: () => sfx.chips(4) };
+    case 'Junks': return { icon: <JunkIcon />, tone: 'bad', sound: () => sfx.endTurn() };
+    case 'Deals': return { icon: <DealIcon />, tone: 'neutral', sound: () => sfx.shuffle() };
+    case 'Reshuffle': return { icon: <ShuffleIcon />, tone: 'neutral', sound: () => sfx.shuffle() };
+    case 'Spike roll': return { icon: <DiceIcon />, tone: 'neutral', sound: () => sfx.dice() };
+    case 'SABACC SHIFT': return { icon: <ShiftIcon />, tone: 'gold', sound: () => { sfx.dice(); setTimeout(() => sfx.shift(), 380); } };
+    case 'Wins the hand':
+    case 'Wins the hand pot': return { icon: <VictoryIcon />, tone: 'good' };
+    case 'Wins the match': return { icon: <VictoryIcon />, tone: 'gold' };
+    case 'Out': return { icon: <BustIcon />, tone: 'bad' };
+    default: return { icon: <DotIcon />, tone: 'neutral' };
+  }
+}
 
 const DARK_STYLE: React.CSSProperties = { height: '100%', width: '100%', backgroundColor: 'transparent' };
 
@@ -230,6 +264,22 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
 
   const refresh = useCallback((g: SabaccGame) => setView(g.getView(HUMAN_ID)), []);
 
+  // ---- Sound: one cue per table-log entry, plus hand results ----
+  useNewEntries(view?.actionHistory, e => `${e.ts}|${e.playerId}|${e.action}|${e.detail ?? ''}`, e => {
+    const style = logStyle(e);
+    if (e.action === 'Wins the hand' || e.action === 'Wins the hand pot' || e.action === 'Wins the match') {
+      if (e.playerId === HUMAN_ID) { sfx.win(); sfx.chips(5); } else sfx.lose();
+      return;
+    }
+    style.sound?.();
+  });
+  const prevTurnRef = React.useRef<string | undefined>(undefined);
+  const turnId = view && (view.phase === 'trade' || view.phase === 'bet') ? view.players[view.currentPlayerIndex]?.id : undefined;
+  useEffect(() => {
+    if (turnId === HUMAN_ID && prevTurnRef.current && prevTurnRef.current !== HUMAN_ID) sfx.yourTurn();
+    prevTurnRef.current = turnId;
+  }, [turnId]);
+
   const startMatch = () => {
     const seats: SeatSetup[] = [
       { name: 'You', isAI: false },
@@ -362,7 +412,7 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
             ? Array.from({ length: p.handCount }, (_, i) => <GameCard key={i} width={SEAT_CARD_W} label="Hidden card"><CardBack tint="#ffcc47" /></GameCard>)
             : <Badge color={p.status === 'junked' ? 'danger' : 'subtle'}>{p.status === 'junked' ? 'Junked' : 'Out'}</Badge>}
         </div>
-        <Text className={styles.lastAction}>{isCurrent ? 'Thinking…' : p.lastAction ?? ''}</Text>
+        <Text className={styles.lastAction}>{isCurrent ? <ThinkingIcon title="Thinking" /> : p.lastAction ?? ''}</Text>
       </div>
     );
   };
@@ -510,13 +560,14 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
           {/* Side: log and controls */}
           <div className={`${styles.panel} ${styles.side}`}>
             <Title3>Table log</Title3>
-            <div className={styles.log}>
-              {[...view.actionHistory].reverse().slice(0, 60).map((e, i) => (
-                <Text key={`${e.ts}-${i}`} className={styles.logLine}>
-                  <b>{e.playerName}</b> {e.action.toLowerCase()} {e.detail ?? ''}
-                </Text>
-              ))}
-            </div>
+            <GameLog
+              className={styles.log}
+              label="Table log"
+              entries={[...view.actionHistory].reverse().slice(0, 60).map((e, i): LogEntry => {
+                const st = logStyle(e);
+                return { key: `${e.ts}-${i}`, icon: st.icon, tone: st.tone, who: e.playerName, text: `${e.action.toLowerCase()} ${e.detail ?? ''}` };
+              })}
+            />
             <Text size={200}>Keys: 1–5 select · G gain · B buy · S/D swap · T stand · C check/call · R raise · J junk</Text>
             <div className={styles.optionRow}>
               <Button icon={<Book20Regular />} onClick={onOpenRules}>Rules</Button>
@@ -529,11 +580,12 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
         {view.phase === 'handEnd' && view.showdown && (
           <div className={styles.overlay}>
             <Card className={styles.overlayCard}>
-              <Title2>{nameOf(view.showdown.winnerId)} {view.showdown.winnerId === HUMAN_ID ? 'win' : 'wins'} the hand</Title2>
-              <Text size={400}>
-                {view.showdown.reason} · Hand pot {view.showdown.handPotWon}
-                {view.showdown.sabaccPotWon > 0 ? ` + Sabacc pot ${view.showdown.sabaccPotWon}` : ' · Sabacc pot carries over'}
-              </Text>
+              <ResultBanner
+                icon={view.showdown.winnerId === HUMAN_ID ? <VictoryIcon size="55%" /> : <ChipsIcon size="55%" />}
+                tone={view.showdown.winnerId === HUMAN_ID ? 'gold' : 'brand'}
+                title={view.showdown.winnerId === HUMAN_ID ? 'You win the hand' : `${nameOf(view.showdown.winnerId)} wins the hand`}
+                subtitle={`${view.showdown.reason} · Hand pot ${view.showdown.handPotWon}${view.showdown.sabaccPotWon > 0 ? ` + Sabacc pot ${view.showdown.sabaccPotWon}` : ' · Sabacc pot carries over'}`}
+              />
               {view.showdown.entries.map(entry => (
                 <div key={entry.playerId} className={`${styles.entry} ${entry.playerId === view.showdown!.winnerId ? styles.entryWinner : ''}`} style={{ padding: 8 }}>
                   <Text weight="semibold" size={400}>{nameOf(entry.playerId)}</Text>
@@ -557,7 +609,11 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
         {view.phase === 'matchEnd' && (
           <div className={styles.overlay}>
             <Card className={styles.overlayCard}>
-              <Title2>{view.matchWinnerId === HUMAN_ID ? 'You win the match!' : `${nameOf(view.matchWinnerId ?? '')} wins the match`}</Title2>
+              <ResultBanner
+                icon={<VictoryIcon size="55%" />}
+                tone={view.matchWinnerId === HUMAN_ID ? 'gold' : 'bad'}
+                title={view.matchWinnerId === HUMAN_ID ? 'You win the match' : `${nameOf(view.matchWinnerId ?? '')} wins the match`}
+              />
               {[...view.players].sort((a, b) => b.credits - a.credits).map((p, i) => (
                 <Text key={p.id} size={400}>{i + 1}. {p.name}: {p.credits} credits</Text>
               ))}

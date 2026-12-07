@@ -94,7 +94,7 @@ export const MultiplayerDebugPanel: React.FC<MultiplayerDebugPanelProps> = ({
   return (
     <Card className={styles.debugContainer}>
       <div className={styles.debugSection}>
-        <div className={styles.debugTitle}>🔍 Connection Status</div>
+        <div className={styles.debugTitle}>Connection Status</div>
         <div className={styles.stateRow}>
           <span>Role:</span>
           <Badge color={isHost ? 'brand' : 'success'}>
@@ -121,7 +121,7 @@ export const MultiplayerDebugPanel: React.FC<MultiplayerDebugPanelProps> = ({
 
       {gameState && (
         <div className={styles.debugSection}>
-          <div className={styles.debugTitle}>🎮 Game State</div>
+          <div className={styles.debugTitle}>Game State</div>
           <div className={styles.stateRow}>
             <span>Phase:</span>
             <Badge color={gameState.gamePhase === 'playing' ? 'success' : 'warning'}>
@@ -145,7 +145,7 @@ export const MultiplayerDebugPanel: React.FC<MultiplayerDebugPanelProps> = ({
 
       {gameState && (
         <div className={styles.debugSection}>
-          <div className={styles.debugTitle}>👥 Players</div>
+          <div className={styles.debugTitle}>Players</div>
           {gameState.players.map((player, index) => (
             <div key={player.id} className={`${styles.playerState} ${index === 0 ? styles.hostState : styles.guestState}`}>
               <div className={styles.stateRow}>
@@ -177,7 +177,7 @@ export const MultiplayerDebugPanel: React.FC<MultiplayerDebugPanelProps> = ({
 
       {multiplayerGame && (
         <div className={styles.debugSection}>
-          <div className={styles.debugTitle}>🔄 Multiplayer Status</div>
+          <div className={styles.debugTitle}>Multiplayer Status</div>
           <div className={styles.stateRow}>
             <span>My Player:</span>
             <Text>{multiplayerGame.getMyPlayer()?.name || 'Unknown'}</Text>
@@ -187,7 +187,7 @@ export const MultiplayerDebugPanel: React.FC<MultiplayerDebugPanelProps> = ({
             <div>
               {completionStatus && Array.from(completionStatus.entries()).map(([playerId, isComplete]) => (
                 <Badge key={playerId} color={isComplete ? 'success' : 'warning'}>
-                  {playerId.substring(0, 8)}...{isComplete ? '✅' : '❌'}
+                  {playerId.substring(0, 8)}...{isComplete ? ' ready' : ' pending'}
                 </Badge>
               ))}
             </div>

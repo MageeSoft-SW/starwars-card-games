@@ -9,6 +9,7 @@ import {
   Title3,
 } from '@fluentui/react-components';
 import type { RoundResult, Player } from '../games/pazaak/types';
+import { VictoryIcon } from './icons/GameIcons';
 
 const useStyles = makeStyles({
   historyCard: {
@@ -178,7 +179,7 @@ const RoundHistory: React.FC<RoundHistoryProps> = ({ roundResults, players, isCo
                         fontWeight: isWinner ? 'bold' : 'normal'
                       }}
                     >
-                      {score}{isWinner && !result.isVoid && !result.isDraw ? '🏆' : ''}
+                      {score}{isWinner && !result.isVoid && !result.isDraw ? <VictoryIcon title="Round winner" style={{ marginLeft: 4, color: '#ffcc47' }} /> : null}
                     </Text>
                   );
                 })}
@@ -248,7 +249,7 @@ const RoundHistory: React.FC<RoundHistoryProps> = ({ roundResults, players, isCo
                     size="small"
                   >
                     {player.name}: {score}
-                    {isWinner && !result.isVoid && !result.isDraw ? ' �' : ''}
+                    {isWinner && !result.isVoid && !result.isDraw ? <VictoryIcon title="Round winner" style={{ marginLeft: 4, color: '#ffcc47' }} /> : null}
                   </Badge>
                 );
               })}

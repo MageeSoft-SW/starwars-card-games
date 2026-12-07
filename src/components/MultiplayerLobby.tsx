@@ -17,6 +17,7 @@ import {
 } from '@fluentui/react-icons';
 import { PeerConnectionManager, type PeerMessage } from '../utils/peerConnection';
 import { usePeerConnection } from '../hooks/usePeerConnection';
+import { CommIcon } from './icons/GameIcons';
 
 interface MultiplayerLobbyProps {
   onGameStart: (peerManager: PeerConnectionManager, isHost: boolean, players: string[], myPlayerName: string) => void;
@@ -162,17 +163,17 @@ const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({ onGameStart, onBack
   }, [onGameStart]);
 
   const handlePeerMessage = useCallback((message: PeerMessage, peerId: string) => {
-    console.log(`📨 Received message from ${peerId}:`, message);
+    console.log(`Received message from ${peerId}:`, message);
     
     switch (message.type) {
       case 'PLAYER_JOINED':
-        console.log(`🎮 Player joined: ${message.playerName}`);
+        console.log(`Player joined: ${message.playerName}`);
         setConnectedPlayers(prev => {
           const newPlayers = prev.includes(message.playerName) ? prev : [...prev, message.playerName];
           
           // Host should broadcast the updated player list to all connected clients
           if (isHost && peerManager && newPlayers.length > prev.length) {
-            console.log('📤 Host broadcasting updated player list:', newPlayers);
+            console.log('Host broadcasting updated player list:', newPlayers);
             setTimeout(() => {
               peerManager.sendToAll({
                 type: 'PLAYER_LIST_SYNC',
@@ -187,12 +188,12 @@ const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({ onGameStart, onBack
         break;
         
       case 'PLAYER_LIST_SYNC':
-        console.log(`📋 Received player list sync:`, message.players);
+        console.log(`Received player list sync:`, message.players);
         setConnectedPlayers(message.players);
         break;
         
       case 'GAME_START':
-        console.log(`🎮 Game start received from host`);
+        console.log(`Game start received from host`);
         if (!isHostRef.current && peerManagerRef.current) {
           // Guest receives game start command from host
           onGameStartRef.current(peerManagerRef.current, isHostRef.current, connectedPlayersRef.current, playerName);
@@ -200,7 +201,7 @@ const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({ onGameStart, onBack
         break;
         
       case 'CONNECTION_TEST':
-        console.log('📡 Connection test received');
+        console.log('Connection test received');
         break;
         
       default:
@@ -209,12 +210,12 @@ const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({ onGameStart, onBack
   }, [isHost, peerManager, playerName]);
 
   const handlePeerConnected = useCallback((peerId: string) => {
-    console.log(`✅ Peer connected: ${peerId}`);
+    console.log(`Peer connected: ${peerId}`);
     setConnectionStatus('connected');
   }, []);
 
   const handlePeerDisconnected = useCallback((peerId: string) => {
-    console.log(`❌ Peer disconnected: ${peerId}`);
+    console.log(`Peer disconnected: ${peerId}`);
     setConnectedPlayers(prev => prev.filter(player => player !== peerId));
     
     if (peerManager?.getConnectedPeers().length === 0) {
@@ -223,8 +224,8 @@ const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({ onGameStart, onBack
   }, [peerManager]);
 
   const handlePeerError = useCallback((error: Error) => {
-    console.error('❌ Peer error:', error);
-    console.error('❌ Peer error details:', {
+    console.error('Peer error:', error);
+    console.error('Peer error details:', {
       message: error.message,
       stack: error.stack,
       connectionStatus,
@@ -254,17 +255,17 @@ const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({ onGameStart, onBack
     setIsHost(true);
     
     try {
-      console.log('🏠 Starting to host game...', { playerName });
+      console.log('Starting to host game...', { playerName });
       const manager = createPeerManager();
-      console.log('🔧 Created peer manager, initializing as host...');
+      console.log('Created peer manager, initializing as host...');
       const generatedRoomId = await manager.initializeAsHost();
-      console.log('✅ Host initialized successfully:', { generatedRoomId });
+      console.log('Host initialized successfully:', { generatedRoomId });
       setRoomId(generatedRoomId);
       setConnectedPlayers([playerName]); // Host is always the first player
       setConnectionStatus('connected');
     } catch (error) {
-      console.error('❌ Failed to host game:', error);
-      console.error('❌ Host failure details:', {
+      console.error('Failed to host game:', error);
+      console.error('Host failure details:', {
         errorMessage: error instanceof Error ? error.message : 'Unknown error',
         errorStack: error instanceof Error ? error.stack : null,
         playerName
@@ -286,16 +287,16 @@ const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({ onGameStart, onBack
     setIsHost(false);
     
     try {
-      console.log('🚪 Starting to join game...', { joinRoomId: joinRoomId.trim(), playerName });
+      console.log('Starting to join game...', { joinRoomId: joinRoomId.trim(), playerName });
       const manager = createPeerManager();
-      console.log('🔧 Created peer manager, initializing as guest...');
+      console.log('Created peer manager, initializing as guest...');
       await manager.initializeAsGuest(joinRoomId.trim(), playerName);
-      console.log('✅ Guest initialized successfully');
+      console.log('Guest initialized successfully');
       setRoomId(joinRoomId.trim());
       // Don't set connectedPlayers here - wait for PLAYER_LIST_SYNC from host
     } catch (error) {
-      console.error('❌ Failed to join game:', error);
-      console.error('❌ Join failure details:', {
+      console.error('Failed to join game:', error);
+      console.error('Join failure details:', {
         errorMessage: error instanceof Error ? error.message : 'Unknown error',
         errorStack: error instanceof Error ? error.stack : null,
         joinRoomId: joinRoomId.trim(),
@@ -307,7 +308,7 @@ const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({ onGameStart, onBack
   }, [joinRoomId, createPeerManager, playerName]);
 
   const handleStartGame = useCallback(() => {
-    console.log('🎮 handleStartGame called:', { 
+    console.log('handleStartGame called:', { 
       peerManager: !!peerManager, 
       playerCount: connectedPlayers.length, 
       isHost,
@@ -315,21 +316,21 @@ const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({ onGameStart, onBack
     });
     
     if (peerManager && connectedPlayers.length >= 2) {
-      console.log('✅ Starting game with valid conditions');
+      console.log('Starting game with valid conditions');
       
       if (isHost) {
         // Host sends game start message to all guests
-        console.log('📤 Host sending GAME_START message to all peers');
+        console.log('Host sending GAME_START message to all peers');
         peerManager.sendToAll({
           type: 'GAME_START',
           timestamp: Date.now()
         });
       }
       // Both host and guest start the game
-      console.log('🚀 Calling onGameStart with playerName:', playerName);
+      console.log('Calling onGameStart with playerName:', playerName);
       onGameStart(peerManager, isHost, connectedPlayers, playerName);
     } else {
-      console.log('❌ Cannot start game - missing requirements:', {
+      console.log('Cannot start game - missing requirements:', {
         hasPeerManager: !!peerManager,
         playerCount: connectedPlayers.length,
         needsAtLeast: 2,
@@ -380,7 +381,7 @@ const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({ onGameStart, onBack
         </Button>
 
         <Card>
-          <CardHeader header={<Title3>🌌 Multiplayer Pazaak</Title3>} />
+          <CardHeader header={<Title3 style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><CommIcon /> Multiplayer Pazaak</Title3>} />
         </Card>
 
         {errorMessage && (
@@ -464,7 +465,7 @@ const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({ onGameStart, onBack
             </div>
 
             <Text className={styles.instructions}>
-              💡 Tip: Open two browser windows/tabs to test multiplayer by yourself!
+              Tip: open two browser windows to try multiplayer on your own.
             </Text>
           </>
         )}
@@ -514,8 +515,8 @@ const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({ onGameStart, onBack
                     size="large"
                     onClick={(e: React.MouseEvent) => {
                       try {
-                        console.log('🎮 Start Pazaak Game button clicked!', e);
-                        console.log('🎯 Button state:', {
+                        console.log('Start Pazaak Game button clicked!', e);
+                        console.log('Button state:', {
                           connectedPlayers,
                           playerCount: connectedPlayers.length,
                           peerManager: !!peerManager,
@@ -528,15 +529,15 @@ const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({ onGameStart, onBack
                         e.preventDefault();
                         e.stopPropagation();
                         
-                        console.log('🚀 About to call handleStartGame...');
+                        console.log('About to call handleStartGame...');
                         handleStartGame();
-                        console.log('✅ handleStartGame called successfully');
+                        console.log('handleStartGame called successfully');
                       } catch (error) {
-                        console.error('❌ Error in button click handler:', error);
+                        console.error('Error in button click handler:', error);
                       }
                     }}
                   >
-                    Start Pazaak Game! 🎮
+                    Start Pazaak game
                   </Button>
                 )}
               </div>

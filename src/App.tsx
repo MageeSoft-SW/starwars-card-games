@@ -24,6 +24,7 @@ import {
   WeatherSunny20Regular,
 } from '@fluentui/react-icons';
 import HomePage from './components/HomePage';
+import SoundSettings from './components/SoundSettings';
 import { useThemeMode } from './theme/useThemeMode';
 import type { ThemeMode } from './theme/themeContextValue';
 import PazaakGameLayout from './games/pazaak/PazaakGameLayout';
@@ -171,6 +172,7 @@ const AppContent = () => {
         </div>
         <div className={styles.headerRight}>
           <AudioPlayer title="Music" autoPlay={true} loop={true} volume={0.3} />
+          <SoundSettings />
           <Menu
             checkedValues={{ theme: [mode] }}
             onCheckedValueChange={(_, data) => setMode(data.checkedItems[0] as ThemeMode)}

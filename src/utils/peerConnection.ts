@@ -74,7 +74,7 @@ export class PeerConnectionManager {
    */
   async initializeAsHost(): Promise<string> {
     try {
-      console.log('👑 Initializing as host...');
+      console.log('Initializing as host...');
       if (this.peer) this.disconnect();
 
       return new Promise((resolve, reject) => {
@@ -88,20 +88,20 @@ export class PeerConnectionManager {
 
         this.peer.on('open', (id) => {
           clearTimeout(timeout);
-          console.log(`👑 Host peer is open with ID: ${id}`);
+          console.log(`Host peer is open with ID: ${id}`);
           this.setupPeerListeners();
           resolve(id);
         });
 
         this.peer.on('error', (error) => {
           clearTimeout(timeout);
-          console.error('❌ Host peer error:', error);
+          console.error('Host peer error:', error);
           this.options.onError(error);
           reject(error);
         });
       });
     } catch (error) {
-      console.error('❌ Failed to initialize as host:', error);
+      console.error('Failed to initialize as host:', error);
       throw error;
     }
   }
@@ -111,7 +111,7 @@ export class PeerConnectionManager {
    */
   async initializeAsGuest(roomId: string, playerName: string): Promise<void> {
     try {
-      console.log(`👋 Initializing as guest to connect to room: ${roomId}`);
+      console.log(`Initializing as guest to connect to room: ${roomId}`);
       if (this.peer) this.disconnect();
 
       return new Promise((resolve, reject) => {
@@ -123,7 +123,7 @@ export class PeerConnectionManager {
         }, 10000);
 
         this.peer.on('open', (id) => {
-          console.log(`👋 Guest peer is open with ID: ${id}. Connecting to host: ${roomId}`);
+          console.log(`Guest peer is open with ID: ${id}. Connecting to host: ${roomId}`);
           
           const connection = this.peer!.connect(roomId, {
             reliable: true,
@@ -132,7 +132,7 @@ export class PeerConnectionManager {
 
           connection.on('open', () => {
             clearTimeout(timeout);
-            console.log(`✅ Connection to host ${roomId} is open.`);
+            console.log(`Connection to host ${roomId} is open.`);
             this.connections.set(roomId, connection);
             this.setupConnectionListeners(connection);
             
@@ -146,7 +146,7 @@ export class PeerConnectionManager {
 
           connection.on('error', (err) => {
             clearTimeout(timeout);
-            console.error(`❌ Connection to host ${roomId} failed:`, err);
+            console.error(`Connection to host ${roomId} failed:`, err);
             this.options.onError(err);
             reject(err);
           });
@@ -154,13 +154,13 @@ export class PeerConnectionManager {
 
         this.peer.on('error', (error) => {
           clearTimeout(timeout);
-          console.error('❌ Guest peer error:', error);
+          console.error('Guest peer error:', error);
           this.options.onError(error);
           reject(error);
         });
       });
     } catch (error) {
-      console.error('❌ Failed to initialize as guest:', error);
+      console.error('Failed to initialize as guest:', error);
       throw error;
     }
   }
@@ -176,11 +176,11 @@ export class PeerConnectionManager {
       this.peer.on('connection', (connection) => {
         const peerId = connection.peer;
         const playerName = connection.metadata.playerName;
-        console.log(`📞 Incoming connection from: ${peerId} (${playerName})`);
+        console.log(`Incoming connection from: ${peerId} (${playerName})`);
         this.peerIdToPlayerName.set(peerId, playerName);
 
         connection.on('open', () => {
-          console.log(`✅ Connection established with: ${peerId}`);
+          console.log(`Connection established with: ${peerId}`);
           this.connections.set(peerId, connection);
           this.setupConnectionListeners(connection);
           this.options.onPeerConnected(peerId);
@@ -198,12 +198,12 @@ export class PeerConnectionManager {
     }
 
     this.peer.on('disconnected', () => {
-      console.log('🔌 Peer disconnected, attempting to reconnect...');
+      console.log('Peer disconnected, attempting to reconnect...');
       this.peer?.reconnect();
     });
 
     this.peer.on('close', () => {
-      console.log('🔌 Peer connection closed');
+      console.log('Peer connection closed');
     });
   }
 
@@ -216,22 +216,22 @@ export class PeerConnectionManager {
     connection.on('data', (data) => {
       try {
         const message = data as PeerMessage;
-        console.log(`📨 Received message from ${peerId}:`, message);
+        console.log(`Received message from ${peerId}:`, message);
         this.options.onMessage(message, peerId);
       } catch (error) {
-        console.error('❌ Error processing received data:', error);
+        console.error('Error processing received data:', error);
       }
     });
 
     connection.on('close', () => {
-      console.log(`🔌 Connection closed with ${peerId}`);
+      console.log(`Connection closed with ${peerId}`);
       this.connections.delete(peerId);
       this.options.onPeerDisconnected(peerId, this.peerIdToPlayerName.get(peerId));
       this.peerIdToPlayerName.delete(peerId);
     });
 
     connection.on('error', (error) => {
-      console.error(`❌ Connection error with ${peerId}:`, error);
+      console.error(`Connection error with ${peerId}:`, error);
       this.connections.delete(peerId);
       this.options.onPeerDisconnected(peerId, this.peerIdToPlayerName.get(peerId));
       this.peerIdToPlayerName.delete(peerId);
@@ -248,7 +248,7 @@ export class PeerConnectionManager {
       try {
         connection.send(message);
       } catch (error) {
-        console.error(`❌ Error sending message to ${peerId}:`, error);
+        console.error(`Error sending message to ${peerId}:`, error);
       }
     } else {
       console.log(`⏳ Queuing message for ${peerId} (connection not open):`, message.type);
@@ -265,7 +265,7 @@ export class PeerConnectionManager {
   private flushMessageQueue(peerId: string): void {
     const queuedMessages = this.messageQueue.get(peerId);
     if (queuedMessages && queuedMessages.length > 0) {
-      console.log(`📤 Sending ${queuedMessages.length} queued messages to ${peerId}`);
+      console.log(`Sending ${queuedMessages.length} queued messages to ${peerId}`);
       queuedMessages.forEach(message => {
         this.sendToPeer(peerId, message);
       });
@@ -277,7 +277,7 @@ export class PeerConnectionManager {
    * Send message to all connected peers
    */
   sendToAll(message: PeerMessage): void {
-    console.log(`📤 Broadcasting message to ${this.connections.size} peers:`, message);
+    console.log(`Broadcasting message to ${this.connections.size} peers:`, message);
     this.connections.forEach((_, peerId) => {
       this.sendToPeer(peerId, message);
     });
@@ -291,10 +291,10 @@ export class PeerConnectionManager {
     const hostPeerId = Array.from(this.connections.keys())[0];
     
     if (hostConnection && hostPeerId) {
-      console.log(`📤 Sending message to host:`, message);
+      console.log(`Sending message to host:`, message);
       this.sendToPeer(hostPeerId, message);
     } else {
-      console.warn('⚠️ No connection to host available');
+      console.warn('No connection to host available');
     }
   }
 
@@ -337,7 +337,7 @@ export class PeerConnectionManager {
    * Disconnect from all peers and destroy the peer
    */
   disconnect(): void {
-    console.log('🔌 Disconnecting peer and all connections...');
+    console.log('Disconnecting peer and all connections...');
     if (this.peer) {
       this.peer.destroy();
       this.peer = null;
