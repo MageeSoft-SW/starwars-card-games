@@ -20,7 +20,6 @@ import {
 } from '@fluentui/react-components';
 import {
   Games24Regular,
-  People24Regular,
   Settings24Regular,
   Bot24Regular,
   Group24Regular,
@@ -34,9 +33,9 @@ import { NotificationProvider } from './components/NotificationSystem';
 import { MultiplayerProvider, useMultiplayer } from './contexts/MultiplayerContext';
 import { useNotifications } from './hooks/useNotifications';
 import PazaakRules from './games/pazaak/PazaakRules.tsx';
+import { SvgDefs } from './components/svg';
 
 type GameMode = 'menu' | 'pazaak' | 'pazaak-multiplayer' | 'pazaak-rules' | 'sabacc-spike' | 'sabacc-kessel';
-type SessionMode = 'offline' | 'host' | 'join';
 type ViewMode = 'normal' | 'sidebar'; // New: toggle between normal and sidebar nav
 
 const useStyles = makeStyles({
@@ -48,7 +47,8 @@ const useStyles = makeStyles({
   },
   sidebarLayout: {
     display: 'flex',
-    height: '100vh',
+    flex: 1,
+    minHeight: 0,
   },
   normalLayout: {
     display: 'flex',
@@ -76,17 +76,13 @@ const useStyles = makeStyles({
   },
   content: {
     flex: 1,
-    overflow: 'hidden',
+    minHeight: 0,
+    overflow: 'auto',
   },
   gameContent: {
     flex: 1,
-    overflow: 'hidden',
-    width: '100%',
-    height: '100%',
-  },
-  contentWithSidebar: {
-    flex: 1,
-    padding: tokens.spacingVerticalM,
+    minHeight: 0,
+    minWidth: 0,
     overflow: 'hidden',
   },
   menuGrid: {
@@ -125,10 +121,9 @@ const useStyles = makeStyles({
   },
 });
 
-function App() {
+const AppContent = () => {
   const styles = useStyles();
   const [currentGame, setCurrentGame] = useState<GameMode>('menu');
-  const [sessionMode, setSessionMode] = useState<SessionMode>('offline');
   const [viewMode, setViewMode] = useState<ViewMode>('normal');
   // Rules view now navigated instead of modal
 
@@ -152,7 +147,6 @@ function App() {
     setViewMode(viewMode === 'normal' ? 'sidebar' : 'normal');
   };
 
-  const AppContent = () => {
     const { showToast } = useNotifications();
     const multiplayer = useMultiplayer();
 
@@ -261,10 +255,21 @@ function App() {
     const renderCurrentGame = () => {
       switch (currentGame) {
         case 'pazaak':
-          return <PazaakGameLayout />;
+          return (
+            <PazaakGameLayout
+              onOpenMultiplayer={() => handleGameSelect('pazaak-multiplayer')}
+              onExit={handleBackToMenu}
+            />
+          );
         case 'pazaak-multiplayer':
           return multiplayer.state.gamePhase === 'playing'
-            ? <PazaakGameLayout initialMode="multiplayer" />
+            ? (
+              <PazaakGameLayout
+                initialMode="multiplayer"
+                onOpenMultiplayer={() => handleGameSelect('pazaak-multiplayer')}
+                onExit={handleBackToMenu}
+              />
+            )
             : <MultiplayerSetup onGameStart={handleMultiplayerGameStart} />;
         case 'pazaak-rules':
           return (
@@ -287,66 +292,21 @@ function App() {
       }
     };
 
-    if (viewMode === 'sidebar' && currentGame === 'menu') {
-      return (
-        <div className={styles.sidebarLayout}>
-          <AppNavigation
-            currentGame={currentGame}
-            onGameSelect={handleGameSelect}
-            
-          />
-          <div className={styles.contentWithSidebar}>
-            {renderCurrentGame()}
-          </div>
-        </div>
-      );
-    }
-
-    return (
-      <div className={styles.normalLayout}>
-        {/* Header */}
-        <div className={styles.header}>
+    const header = (
+      <div className={styles.header}>
           <div className={styles.headerLeft}>
             <Games24Regular />
             <Title1>Star Wars Card Games</Title1>
-            
-            {/* Toggle sidebar view for menu */}
-            {currentGame === 'menu' && (
-              <Button
-                icon={<Navigation24Regular />}
-                appearance="subtle"
-                onClick={toggleViewMode}
-              >
-                {viewMode === 'normal' ? 'Sidebar View' : 'Grid View'}
-              </Button>
-            )}
+
+            <Button
+              icon={<Navigation24Regular />}
+              appearance="subtle"
+              onClick={toggleViewMode}
+            >
+              {viewMode === 'normal' ? 'Sidebar View' : 'Hide Sidebar'}
+            </Button>
           </div>
           <div className={styles.headerRight}>
-            {/* Session/Multiplayer Controls */}
-            <Menu>
-              <MenuTrigger disableButtonEnhancement>
-                <Button 
-                  icon={<People24Regular />}
-                  disabled
-                >
-                  Session: {sessionMode === 'offline' ? 'Offline' : sessionMode === 'host' ? 'Hosting' : 'Connected'}
-                </Button>
-              </MenuTrigger>
-              <MenuPopover>
-                <MenuList>
-                  <MenuItem onClick={() => setSessionMode('offline')}>
-                    Play Offline
-                  </MenuItem>
-                  <MenuItem onClick={() => setSessionMode('host')} disabled>
-                    Host Game
-                  </MenuItem>
-                  <MenuItem onClick={() => setSessionMode('join')} disabled>
-                    Join Game
-                  </MenuItem>
-                </MenuList>
-              </MenuPopover>
-            </Menu>
-
             {/* Settings Menu */}
             <Menu>
               <MenuTrigger disableButtonEnhancement>
@@ -368,23 +328,37 @@ function App() {
                 Back to Menu
               </Button>
             )}
-          </div>
         </div>
-
-        {/* Content */}
-        <div className={currentGame === 'menu' ? styles.content : styles.gameContent}>
-          {renderCurrentGame()}
-        </div>
-  {/* Rules modal removed */}
       </div>
     );
-  };
 
+    const content = (
+      <div className={currentGame === 'menu' ? styles.content : styles.gameContent}>
+        {renderCurrentGame()}
+      </div>
+    );
+
+    return (
+      <div className={styles.normalLayout}>
+        {header}
+        {viewMode === 'sidebar' ? (
+          <div className={styles.sidebarLayout}>
+            <AppNavigation currentGame={currentGame} onGameSelect={handleGameSelect} />
+            {content}
+          </div>
+        ) : content}
+      </div>
+    );
+};
+
+function App() {
+  const styles = useStyles();
   return (
     <FluentProvider theme={webLightTheme}>
       <NotificationProvider>
         <MultiplayerProvider>
           <div className={styles.appContainer}>
+            <SvgDefs />
             <AppContent />
             <AudioPlayer 
               title="Card Game Music"

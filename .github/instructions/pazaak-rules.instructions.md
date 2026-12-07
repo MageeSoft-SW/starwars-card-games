@@ -38,9 +38,11 @@ Constraints: One draw per turn; one side card per turn; no side-card redraws.
 ## 5. Round End Conditions
 Round immediately ends when any occurs:
 * Both players standing
-* A player busts (>20)
-* A board fills (9 cards) without bust
+* A player busts: still >20 when their turn ends (a side card may be played first to recover), or a flip pushes the opponent >20
+* A board fills (9 cards) without bust — that player wins the round outright
 * Both players at 20
+
+Starting player: coin flip for round 1, then alternates every round (void rounds included).
 
 ## 6. Ties
 

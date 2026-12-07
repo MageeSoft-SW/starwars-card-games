@@ -56,7 +56,7 @@ const PazaakRules: React.FC<PazaakRulesProps> = ({ onBack, onPlayAI, onPlayPvP }
           <li><Text size={200}>Optional: play ONE side card from your side deck (after drawing).</Text></li>
           <li><Text size={200}>Choose: Stand to lock your total, or End Turn to continue next round of turns.</Text></li>
         </ol>
-        <Text size={200}>When both players have stood, or one busts, the round resolves.</Text>
+        <Text size={200}>The round resolves when both players have stood, when a player busts, or when a player fills their board. The starting player alternates each round.</Text>
       </div>
       <div className={styles.section}>
         <Text weight="semibold">Side Deck Selection & Dealing</Text>
@@ -68,19 +68,19 @@ const PazaakRules: React.FC<PazaakRulesProps> = ({ onBack, onPlayAI, onPlayPvP }
           <li><Text size={200}>Plus (+X): Add X to your total.</Text></li>
           <li><Text size={200}>Minus (-X): Subtract X from your total.</Text></li>
           <li><Text size={200}>Dual (±X): Choose +X or -X when played.</Text></li>
-          <li><Text size={200}>Variable (±X / ±Y): Choose one of two magnitudes and polarities.</Text></li>
-          <li><Text size={200}>Flip (2&4 or 3&6): Inverts those specific main deck card values already on your board.</Text></li>
+          <li><Text size={200}>Variable (±1/2): Choose +1, -1, +2 or -2 when played.</Text></li>
+          <li><Text size={200}>Flip (2&4 or 3&6): Inverts the sign of every matching card on both boards. A standing player stays standing; if a flip pushes your opponent over 20 they bust.</Text></li>
           <li><Text size={200}>Double (x2): Doubles the value of the most recently drawn main deck card.</Text></li>
           <li><Text size={200}>Tiebreaker (±1 TIE): Adjusts your total by 1 to break a tie in your favor.</Text></li>
         </ul>
       </div>
       <div className={styles.section}>
         <Text weight="semibold">Standing & Busting</Text>
-        <Text size={200}>Standing freezes your score; you cannot draw or play more side cards. A bust (&gt;20) immediately ends your participation in that round.</Text>
+        <Text size={200}>Standing freezes your score; you cannot draw or play more side cards. Drawing over 20 is not yet a bust: you may still play a side card that turn to get back to 20 or under. If you are still over 20 when your turn ends, you bust and lose the round. Filling all 9 board slots without going over 20 wins the round outright.</Text>
       </div>
       <div className={styles.section}>
         <Text weight="semibold">Winning a Round</Text>
-        <Text size={200}>Highest non-busted total wins. Exact 20 auto-stands. If both bust, the round is void. If both stand at the same total and no tiebreaker applies, the round is a draw (implementation dependent).</Text>
+        <Text size={200}>Highest non-busted total wins. Exact 20 auto-stands. A tie wins for the player who played a Tiebreaker; otherwise the round is void and replayed. First to win 3 rounds wins the match.</Text>
       </div>
       <div className={styles.section}>
         <Text weight="semibold">Multiplayer Notes</Text>

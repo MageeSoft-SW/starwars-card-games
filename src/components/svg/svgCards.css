@@ -1,0 +1,58 @@
+.sw-card {
+  position: relative;
+  flex: 0 0 auto;
+  border-radius: 9%/6.5%;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+  transition: transform 160ms ease, filter 160ms ease, opacity 160ms ease;
+  user-select: none;
+  animation: sw-card-in 260ms ease-out;
+}
+
+.sw-card svg {
+  display: block;
+  overflow: visible;
+}
+
+.sw-card--interactive {
+  cursor: pointer;
+}
+
+.sw-card--interactive:hover,
+.sw-card--interactive:focus-visible {
+  transform: translateY(-6px) scale(1.04);
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 8px rgba(120, 200, 255, 0.55));
+  outline: none;
+}
+
+.sw-card--selected {
+  transform: translateY(-4px);
+  filter: drop-shadow(0 0 10px rgba(255, 210, 90, 0.85));
+}
+
+.sw-card--disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.sw-card--used {
+  cursor: default;
+  filter: grayscale(0.85) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+}
+
+@keyframes sw-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sw-card {
+    animation: none;
+    transition: none;
+  }
+}

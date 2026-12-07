@@ -7,6 +7,7 @@ import {
   type ReactNode,
   useRef,
   useReducer,
+  useLayoutEffect,
 } from 'react';
 import { PeerConnectionManager, type PeerMessage } from '../utils/peerConnection';
 import { useNotifications } from '../hooks/useNotifications';
@@ -84,7 +85,10 @@ const initialState: MultiplayerState = multiplayerInitialState;
 export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [state, setState] = useState<MultiplayerState>(initialState);
   const stateRef = useRef(state);
-  stateRef.current = state; // Keep ref updated on every render
+  // Keep the ref in sync after each commit (message handlers read the latest state through it)
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   const peerManagerRef = useRef<PeerConnectionManager | null>(null);
   const [, forceUpdate] = useReducer(x => x + 1, 0); // Force re-render on ref change
@@ -271,7 +275,7 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
 
       case 'CLIENT_ACTION': {
         if (!currentState.isHost || !peerManager) break;
-  const { action } = message as { action?: { type?: string; cardId?: string; modifier?: 'positive' | 'negative'; playerName?: string } };
+        const { action } = message as { action?: { type?: string; cardId?: string; modifier?: 'positive' | 'negative'; magnitude?: number; playerName?: string } };
         // Host applies action to game and broadcasts new state
         if (!pazaakGameRef.current) {
           console.warn('No game instance on host to apply action');
@@ -288,14 +292,16 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
             // Distinguish: host actions processed via sendGameAction path below (not CLIENT_ACTION)
             actingPlayerId = `player-1`;
           }
+          // Client actions can never act for the host's seat (player-0); the engine enforces turn order.
+          if (actingPlayerId === 'player-0') actingPlayerId = undefined;
           if (action && action.type === 'drawCard' && actingPlayerId) {
             pazaakGameRef.current.dealCard(actingPlayerId);
           } else if (action && action.type === 'useSideCard' && actingPlayerId && action.cardId) {
-            pazaakGameRef.current.useSideCard(actingPlayerId, action.cardId, action.modifier);
+            pazaakGameRef.current.useSideCard(actingPlayerId, action.cardId, action.modifier, action.magnitude);
           } else if (action && action.type === 'stand' && actingPlayerId) {
             pazaakGameRef.current.stand(actingPlayerId);
-          } else if (action && action.type === 'endTurn') {
-            (pazaakGameRef.current as unknown as { endTurn: () => void }).endTurn();
+          } else if (action && action.type === 'endTurn' && actingPlayerId) {
+            pazaakGameRef.current.endTurn(actingPlayerId);
           } else if (action && action.type === 'nextRound') {
             pazaakGameRef.current.startNextRound();
           }
@@ -552,7 +558,7 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
         try {
           type HostAction = 
             | { type: 'drawCard' }
-            | { type: 'useSideCard'; cardId: string; modifier?: 'positive' | 'negative' }
+            | { type: 'useSideCard'; cardId: string; modifier?: 'positive' | 'negative'; magnitude?: number }
             | { type: 'stand' }
             | { type: 'endTurn' }
             | { type: 'nextRound' };
@@ -562,11 +568,11 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
             case 'drawCard':
               pazaakGameRef.current.dealCard(hostPlayerId); break;
             case 'useSideCard':
-              pazaakGameRef.current.useSideCard(hostPlayerId, a.cardId, a.modifier); break;
+              pazaakGameRef.current.useSideCard(hostPlayerId, a.cardId, a.modifier, a.magnitude); break;
             case 'stand':
               pazaakGameRef.current.stand(hostPlayerId); break;
             case 'endTurn':
-              (pazaakGameRef.current as unknown as { endTurn: () => void }).endTurn(); break;
+              pazaakGameRef.current.endTurn(hostPlayerId); break;
             case 'nextRound':
               pazaakGameRef.current.startNextRound(); break;
           }

@@ -16,7 +16,7 @@ import {
   Wifi224Regular,
 } from '@fluentui/react-icons';
 import { PeerConnectionManager, type PeerMessage } from '../utils/peerConnection';
-import { usePeerConnection } from '../contexts/PeerConnectionContext';
+import { usePeerConnection } from '../hooks/usePeerConnection';
 
 interface MultiplayerLobbyProps {
   onGameStart: (peerManager: PeerConnectionManager, isHost: boolean, players: string[], myPlayerName: string) => void;

@@ -22,8 +22,8 @@ TypeScript + React + Vite application implementing Star Wars inspired card games
 ## Getting Started
 
 ```bash
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 Visit <http://localhost:5173/starwars-card-games/> (or the URL Vite prints – base path added for Pages; root will redirect appropriately).
@@ -32,11 +32,11 @@ Visit <http://localhost:5173/starwars-card-games/> (or the URL Vite prints – b
 
 | Script | Description |
 |--------|-------------|
-| `npm run dev` | Start Vite dev server (HMR) |
-| `npm test` | Run Vitest test suite (headless) |
-| `npm run build` | Type check & build production bundle to `dist/` |
-| `npm run preview` | Preview production build locally |
-| `npm run deploy` | Manual deploy to GitHub Pages via `gh-pages` (after build) |
+| `bun run dev` | Start Vite dev server (HMR) |
+| `bun run test` | Run Vitest test suite (headless) |
+| `bun run build` | Type check & build production bundle to `dist/` |
+| `bun run preview` | Preview production build locally |
+| `bun run deploy` | Manual deploy to GitHub Pages via `gh-pages` (after build) |
 
 ## GitHub Pages Deployment
 
@@ -49,7 +49,7 @@ Automated CI deploy configured in `.github/workflows/deploy.yml`:
 Local manual deploy alternative:
 
 ```bash
-npm run deploy
+bun run deploy
 ```
 
 This uses the `gh-pages` branch to publish `dist/`.
@@ -74,7 +74,7 @@ src/
 Deterministic rule & regression tests (AI turn continuity, standing rules, side card end-turn fix). Run:
 
 ```bash
-npm test
+bun run test
 ```
 
 ## Multiplayer Notes

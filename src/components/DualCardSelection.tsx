@@ -62,7 +62,7 @@ const useStyles = makeStyles({
 
 interface DualCardSelectionProps {
   card: SideCard;
-  onSelect: (cardId: string, modifier: 'positive' | 'negative', alternateValue?: number) => void;
+  onSelect: (cardId: string, modifier: 'positive' | 'negative', magnitude?: number) => void;
   children: React.ReactElement; // The trigger button (the card itself)
 }
 
@@ -159,20 +159,16 @@ const DualCardSelection: React.FC<DualCardSelectionProps> = ({
             </div>
             
             <div className={styles.modalActions}>
-              {card.variant === 'variable' && card.alternateValue !== undefined ? (
+              {card.variant === 'variable' ? (
                 <>
-                  <Button
-                    appearance="primary"
-                    onClick={() => handleVariableClick(card.value, 'positive')}
-                  >
-                    +{card.value}
-                  </Button>
-                  <Button
-                    appearance="primary"
-                    onClick={() => handleVariableClick(card.value, 'negative')}
-                  >
-                    -{card.value}
-                  </Button>
+                  {[1, 2].flatMap(magnitude => [
+                    <Button key={`+${magnitude}`} appearance="primary" onClick={() => handleVariableClick(magnitude, 'positive')}>
+                      +{magnitude}
+                    </Button>,
+                    <Button key={`-${magnitude}`} appearance="primary" onClick={() => handleVariableClick(magnitude, 'negative')}>
+                      -{magnitude}
+                    </Button>,
+                  ])}
                   <Button 
                     appearance="secondary"
                     onClick={() => setIsOpen(false)}

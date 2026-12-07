@@ -1,988 +1,328 @@
-// AI logic for Pazaak computer opponent
+// AI logic for the Pazaak computer opponent.
+//
+// The AI scores every legal option for the current turn (play nothing, or any unused side card
+// with every allowed sign / magnitude) by an estimated probability of winning the round, then
+// either plays the best side card or finishes the turn by standing or ending the turn.
+// Win probabilities come from a small expectimax over the uniform 1–10 main deck draws.
 
 import type { Player, SideCard } from './types';
 
-export class PazaakAI {
-  private difficultySettings: {
-    standThreshold: number;
-    sideCardUsageRate: number;
-    optimalPlayRate: number;
-  };
+export type Difficulty = 'easy' | 'medium' | 'hard';
 
-  constructor(difficulty: 'easy' | 'medium' | 'hard' = 'medium') {
-    this.difficultySettings = PazaakAI.getDifficultySettings(difficulty);
+export interface AIDecision {
+  action: 'draw' | 'stand' | 'useSideCard' | 'endTurn';
+  cardId?: string;
+  modifier?: 'positive' | 'negative';
+  /** For the ±1/2 variable card: 1 or 2 */
+  magnitude?: number;
+}
+
+interface DecisionState {
+  players: Player[];
+  turnHasDrawn?: boolean;
+  turnUsedSideCard?: boolean;
+}
+
+interface DifficultySettings {
+  /** How many future draws the AI looks ahead (1 or 2). */
+  lookahead: number;
+  /** Random noise added to every option's value (simulates mistakes). */
+  noise: number;
+  /** Value an unused side card is worth keeping for later rounds. */
+  sideCardCost: number;
+}
+
+/** A concrete way to play one side card. */
+interface Play {
+  card: SideCard;
+  modifier?: 'positive' | 'negative';
+  magnitude?: number;
+  /** Change to own score (ignored for flips, which use the explicit scores). */
+  delta: number;
+  myScore: number;
+  oppScore: number;
+  /** Whether the card adds a card to the board */
+  addsCard: boolean;
+  tiebreaker: boolean;
+}
+
+const MAX_BOARD = 9;
+/** Below this score side cards are never worth playing in the lookahead (prunes the search). */
+const LOW_SCORE = 11;
+const DRAWS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+export class PazaakAI {
+  private settings: DifficultySettings;
+
+  constructor(difficulty: Difficulty = 'medium') {
+    this.settings = PazaakAI.getDifficultySettings(difficulty);
   }
-  
+
+  static getDifficultySettings(difficulty: Difficulty): DifficultySettings {
+    switch (difficulty) {
+      // Side cards last the whole match, so spending one must clearly beat keeping it.
+      // Noise stays well below the card cost on medium/hard so cards are never thrown away at random.
+      case 'easy':
+        return { lookahead: 1, noise: 0.12, sideCardCost: 0.06 };
+      case 'hard':
+        return { lookahead: 2, noise: 0, sideCardCost: 0.08 };
+      case 'medium':
+      default:
+        return { lookahead: 2, noise: 0.025, sideCardCost: 0.08 };
+    }
+  }
+
   /**
-   * AI side card selection strategy
-   * Prioritizes balanced deck with good control options
+   * Side deck selection: prefer flexible cards (duals, specials), then negatives for bust control.
    */
   selectSideCards(sideCards: SideCard[]): string[] {
-    const scoredCards = sideCards.map(card => ({
-      card,
-      score: this.scoreSideCard(card)
-    }));
-    
-    // Sort by score and take top 10
-    scoredCards.sort((a, b) => b.score - a.score);
-    return scoredCards.slice(0, 10).map(item => item.card.id);
-  }
-
-  /**
-   * Score a side card based on its utility
-   */
-  private scoreSideCard(card: SideCard): number {
-    let score = 0;
-    
-    // Prefer dual cards (most flexible)
-    if (card.variant === 'dual') {
-      score += 10;
-    }
-    
-    // Prefer negative cards for better control
-    if (card.variant === 'negative') {
-      score += 7;
-    }
-    
-    // Positive cards are useful but less flexible
-    if (card.variant === 'positive') {
-      score += 5;
-    }
-    
-    // Special cards get bonus points
-    if (['flip_2_4', 'flip_3_6', 'double', 'tiebreaker', 'variable'].includes(card.variant)) {
-      score += 8;
-    }
-    
-    // Prefer mid-range values (3-6) for better control
-    const absValue = Math.abs(card.value);
-    if (absValue >= 3 && absValue <= 6) {
-      score += 3;
-    } else if (absValue >= 2 && absValue <= 7) {
-      score += 1;
-    }
-    
-    return score;
-  }
-
-  /**
-   * AI decision making for main gameplay
-   * Returns 'draw', 'stand', or side card to use
-   */
-  makeDecision(player: Player, gameState?: { players: Player[], turnHasDrawn?: boolean, turnUsedSideCard?: boolean }): { action: 'draw' | 'stand' | 'useSideCard' | 'endTurn', cardId?: string, modifier?: 'positive' | 'negative' } {
-    const currentScore = player.score;
-    
-    // Get difficulty settings early
-    const { standThreshold, sideCardUsageRate, optimalPlayRate } = this.difficultySettings;
-    
-    // Get opponent info if available
-    const opponent = gameState?.players.find(p => p.id !== player.id);
-    const opponentScore = opponent?.score || 0;
-    const opponentStanding = opponent?.isStanding || false;
-    
-    // Debug logging
-    console.log(`🤖 AI Decision Making:`, {
-      aiScore: currentScore,
-      opponentScore,
-      opponentStanding,
-      opponentName: opponent?.name,
-      aiCards: player.dealtSideCards?.filter(c => !c.isUsed).length || 0,
-      opponentCards: opponent?.dealtSideCards?.filter(c => !c.isUsed).length || 0,
-      difficulty: { standThreshold, sideCardUsageRate, optimalPlayRate }
-    });
-    
-  // If we've already drawn this turn, never attempt a second draw; decide side card / stand
-  const alreadyDrewThisTurn = gameState?.turnHasDrawn;
-
-  // RULE ENFORCEMENT: A player must draw exactly one main deck card at the start of their turn
-  // before they are allowed to stand, end turn, or play a side card. Human UI enforces this;
-  // enforce for AI here to avoid illegal early stands or side plays that can cause a stuck turn.
-  if (!alreadyDrewThisTurn) {
-    // Only exception would be impossible states (e.g., busted before drawing) which shouldn't occur.
-    return { action: 'draw' };
-  }
-
-  // If we're already at 20, stand
-    if (currentScore === 20) {
-      console.log(`🤖 Standing at perfect 20`);
-      return { action: 'stand' };
-    }
-    
-    // If we're over 20, we should try to use a side card if possible
-    if (currentScore > 20) {
-      const sideCardToUse = this.findSideCardToFix(player, currentScore);
-      if (sideCardToUse) {
-        return sideCardToUse;
-      }
-      // If no side card can help, we're busted - stand (game will handle bust)
-      return { action: 'stand' };
-    }
-    
-    // Strategic assessment: analyze all available options
-    const strategicAnalysis = this.analyzeGameSituation(player, opponent, gameState);
-    
-    // Apply difficulty-based confidence threshold for strategic moves
-    const confidenceThreshold = 0.5 + (optimalPlayRate * 0.3); // Easy: 0.68, Medium: 0.74, Hard: 0.785
-    
-    // If we have a high-value strategic play that meets difficulty threshold, execute it
-    if (strategicAnalysis.bestMove && strategicAnalysis.bestMove.confidence > confidenceThreshold) {
-      console.log(`🤖 Executing strategic move (confidence: ${strategicAnalysis.bestMove.confidence.toFixed(2)}, threshold: ${confidenceThreshold.toFixed(2)}): ${strategicAnalysis.bestMove.reasoning}`);
-      return strategicAnalysis.bestMove.action;
-    }
-    
-    // If opponent is standing, we need to beat their score or get as close as possible
-    if (opponentStanding && opponentScore <= 20) {
-      console.log(`🤖 Opponent is standing at ${opponentScore}, AI needs to respond`);
-      // We need to beat the opponent's score
-      if (currentScore > opponentScore) {
-        // We're already winning, stand
-        console.log(`🤖 Already winning (${currentScore} > ${opponentScore}), standing`);
-        return { action: 'stand' };
-      } else if (currentScore === opponentScore) {
-        // We're tied - need to get 1 more point or use tiebreaker
-        const tiebreakerCard = player.dealtSideCards?.find(c => !c.isUsed && c.variant === 'tiebreaker');
-        if (tiebreakerCard) {
-          return { action: 'useSideCard', cardId: tiebreakerCard.id, modifier: 'positive' };
-        }
-        // Try to get exactly 1 more point
-        const plusOneCard = this.findSpecificSideCard(player, 1, 'positive');
-        if (plusOneCard) {
-          return { action: 'useSideCard', cardId: plusOneCard.id };
-        }
-        // If no safe way to improve, stand (accept the tie)
-        return { action: 'stand' };
-      } else {
-        // We're losing and opponent is locked (standing). Drawing is the only path to a win or tie.
-        const needed = opponentScore + 1 - currentScore; // points needed to win outright
-        const neededForTie = opponentScore - currentScore; // points to tie
-
-        // First attempt immediate win via side card (positive or dual)
-        if (needed > 0 && needed <= 10) {
-          const perfectCard = this.findSpecificSideCard(player, needed, 'positive');
-          if (perfectCard) return { action: 'useSideCard', cardId: perfectCard.id };
-          const dualPerfect = player.dealtSideCards?.find(c => !c.isUsed && c.variant === 'dual' && c.value === needed);
-          if (dualPerfect) return { action: 'useSideCard', cardId: dualPerfect.id, modifier: 'positive' };
-        }
-        // Attempt a tie (might void round) if win not possible via side card
-        if (neededForTie > 0 && neededForTie <= 10) {
-          const tieCard = this.findSpecificSideCard(player, neededForTie, 'positive');
-          if (tieCard) return { action: 'useSideCard', cardId: tieCard.id };
-          const dualTie = player.dealtSideCards?.find(c => !c.isUsed && c.variant === 'dual' && c.value === neededForTie);
-          if (dualTie) return { action: 'useSideCard', cardId: dualTie.id, modifier: 'positive' };
-        }
-        // Special case: opponent perfect 20 – try to hit 20 exactly
-        if (opponentScore === 20) {
-          const neededFor20 = 20 - currentScore;
-            if (neededFor20 > 0 && neededFor20 <= 10) {
-              const toTwenty = this.findSpecificSideCard(player, neededFor20, 'positive');
-              if (toTwenty) return { action: 'useSideCard', cardId: toTwenty.id };
-              const dualTwenty = player.dealtSideCards?.find(c => !c.isUsed && c.variant === 'dual' && c.value === neededFor20);
-              if (dualTwenty) return { action: 'useSideCard', cardId: dualTwenty.id, modifier: 'positive' };
-            }
-        }
-        // No immediate card solution: always draw because standing is a guaranteed loss.
-        console.log(`🤖 Losing at ${currentScore} vs ${opponentScore} (standing). Drawing as only path to improve.`);
-        return { action: 'draw' };
-      }
-    }
-    
-    // Use difficulty-based thresholds for decision making
-    // Risk assessment based on current score and difficulty
-    if (currentScore >= standThreshold) {
-      // High risk zone - consider standing or using side cards strategically
-      if (currentScore === 19) {
-        // Very risky to draw, might want to stand or use +1 side card
-        if (Math.random() < sideCardUsageRate) {
-          const plusOneCard = this.findSpecificSideCard(player, 1, 'positive');
-          if (plusOneCard) {
-            return { action: 'useSideCard', cardId: plusOneCard.id };
-          }
-        }
-        return { action: 'stand' };
-      }
-      
-      if (currentScore === 18) {
-        // Could use +2 side card or stand
-        if (Math.random() < sideCardUsageRate) {
-          const plusTwoCard = this.findSpecificSideCard(player, 2, 'positive');
-          if (plusTwoCard) {
-            return { action: 'useSideCard', cardId: plusTwoCard.id };
-          }
-        }
-        // Difficulty affects stand probability at 18
-        const standProbability = optimalPlayRate * 0.6;
-        return Math.random() < standProbability ? { action: 'stand' } : { action: 'draw' };
-      }
-      
-      // At stand threshold: more likely to stand on higher difficulties
-      const standProbability = optimalPlayRate * 0.5;
-      return Math.random() < standProbability ? { action: 'stand' } : { action: 'draw' };
-    }
-    
-    // Medium risk zone (13-16 or below stand threshold)
-    if (currentScore >= 13) {
-      // Consider strategic side card usage even in medium risk
-      if (Math.random() < sideCardUsageRate * 0.3) {
-        // Look for beneficial side card plays
-        const beneficialCard = this.findBeneficialSideCard(player, currentScore, gameState);
-        if (beneficialCard) {
-          return beneficialCard;
-        }
-      }
-      
-      // Usually draw, but consider standing based on difficulty
-      const standProbability = (1 - optimalPlayRate) * 0.15;
-      return Math.random() < standProbability ? { action: 'stand' } : { action: 'draw' };
-    }
-    
-  // Low risk zone (below 13) - we have already drawn (guard above). Consider ending turn to draw again next round.
-    // Previously the AI would prematurely stand at very low scores (e.g. 6-9). Instead, end the turn.
-    return { action: 'endTurn' };
-  }
-
-  /**
-   * Evaluate flip cards for strategic advantage
-   */
-  private evaluateFlipCards(player: Player, gameState: { players: Player[] }): { action: 'useSideCard', cardId: string } | null {
-    const availableCards = player.dealtSideCards || player.selectedSideCards;
-    
-    if (!gameState) return null;
-    
-    // Get opponent info
-    const opponent = gameState.players.find((p: Player) => p.id !== player.id);
-    if (!opponent) return null;
-    
-    // Check flip 2&4 card
-    const flip24Card = availableCards.find(card => 
-      !card.isUsed && card.variant === 'flip_2_4'
-    );
-    
-    if (flip24Card) {
-      const benefit = this.calculateFlipCardBenefit(player, opponent, [2, 4]);
-      if (benefit > 0) {
-        return { action: 'useSideCard', cardId: flip24Card.id };
-      }
-    }
-    
-    // Check flip 3&6 card
-    const flip36Card = availableCards.find(card => 
-      !card.isUsed && card.variant === 'flip_3_6'
-    );
-    
-    if (flip36Card) {
-      const benefit = this.calculateFlipCardBenefit(player, opponent, [3, 6]);
-      if (benefit > 0) {
-        return { action: 'useSideCard', cardId: flip36Card.id };
-      }
-    }
-    
-    return null;
-  }
-
-  /**
-   * Calculate the net benefit of using a flip card
-   */
-  private calculateFlipCardBenefit(aiPlayer: Player, opponent: Player, targetValues: number[]): number {
-    let aiBenefit = 0;
-    let opponentBenefit = 0;
-    
-    // Calculate AI benefit/cost
-    aiPlayer.hand.forEach(card => {
-      if (targetValues.includes(Math.abs(card.value))) {
-        const currentValue = card.value;
-        const newValue = currentValue > 0 ? -Math.abs(currentValue) : Math.abs(currentValue);
-        aiBenefit += (newValue - currentValue);
-      }
-    });
-    
-    // Calculate opponent benefit/cost
-    opponent.hand.forEach(card => {
-      if (targetValues.includes(Math.abs(card.value))) {
-        const currentValue = card.value;
-        const newValue = currentValue > 0 ? -Math.abs(currentValue) : Math.abs(currentValue);
-        opponentBenefit += (newValue - currentValue);
-      }
-    });
-    
-    let netBenefit = aiBenefit - opponentBenefit;
-    
-    // Additional strategic considerations
-    const aiNewScore = aiPlayer.score + aiBenefit;
-    const opponentNewScore = opponent.score + opponentBenefit;
-    
-    // Bonus if it helps us get closer to 20
-    if (aiNewScore <= 20 && aiNewScore > aiPlayer.score) {
-      netBenefit += 2;
-    }
-    
-    // Bonus if it makes opponent bust
-    if (opponentNewScore > 20 && opponent.score <= 20) {
-      netBenefit += 10;
-    }
-    
-    // Bonus if it helps us when we're over 20
-    if (aiPlayer.score > 20 && aiNewScore <= 20) {
-      netBenefit += 8;
-    }
-    
-    return netBenefit;
-  }
-
-  /**
-   * Find a beneficial side card to play strategically
-   */
-  private findBeneficialSideCard(player: Player, currentScore: number, gameState?: { players: Player[] }): { action: 'useSideCard', cardId: string, modifier?: 'positive' | 'negative' } | null {
-    const availableCards = player.dealtSideCards || player.selectedSideCards;
-    const targetScore = 20;
-    const needed = targetScore - currentScore;
-    
-    // First, check flip cards for strategic advantage
-    if (gameState) {
-      const flipCardResult = this.evaluateFlipCards(player, gameState);
-      if (flipCardResult) {
-        return flipCardResult;
-      }
-    }
-    
-    // Look for cards that can get us exactly to 20
-    for (const sideCard of availableCards) {
-      if (sideCard.isUsed) continue;
-      
-      if (sideCard.variant === 'positive' && sideCard.value === needed) {
-        return { action: 'useSideCard', cardId: sideCard.id };
-      }
-      
-      if (sideCard.variant === 'dual' && sideCard.value === needed) {
-        return { action: 'useSideCard', cardId: sideCard.id, modifier: 'positive' };
-      }
-    }
-    
-    // If we can't get exactly to 20, look for beneficial plays that get us closer without busting
-    for (const sideCard of availableCards) {
-      if (sideCard.isUsed) continue;
-      
-      // Consider positive cards that get us closer but don't bust
-      if (sideCard.variant === 'positive' && currentScore + sideCard.value <= 20) {
-        return { action: 'useSideCard', cardId: sideCard.id };
-      }
-      
-      // Consider dual cards used positively
-      if (sideCard.variant === 'dual' && currentScore + sideCard.value <= 20) {
-        return { action: 'useSideCard', cardId: sideCard.id, modifier: 'positive' };
-      }
-    }
-    
-    return null;
-  }
-
-  /**
-   * Find a side card that can fix an over-20 situation
-   */
-  private findSideCardToFix(player: Player, currentScore: number): { action: 'useSideCard', cardId: string, modifier?: 'positive' | 'negative' } | null {
-    const overage = currentScore - 20;
-    const availableCards = player.dealtSideCards || player.selectedSideCards;
-    
-    for (const sideCard of availableCards) {
-      if (sideCard.isUsed) continue;
-      
-      // Look for negative cards that can fix the overage
-      if (sideCard.variant === 'negative' && Math.abs(sideCard.value) >= overage) {
-        return { action: 'useSideCard', cardId: sideCard.id };
-      }
-      
-      // Look for dual cards that can be used negatively
-      if (sideCard.variant === 'dual' && Math.abs(sideCard.value) >= overage) {
-        return { action: 'useSideCard', cardId: sideCard.id, modifier: 'negative' };
-      }
-    }
-    
-    return null;
-  }
-
-  /**
-   * Find a specific side card by value and type
-   */
-  private findSpecificSideCard(player: Player, value: number, type: 'positive' | 'negative'): SideCard | null {
-    const availableCards = player.dealtSideCards || player.selectedSideCards;
-    
-    for (const sideCard of availableCards) {
-      if (sideCard.isUsed) continue;
-      
-      if (sideCard.variant === type && Math.abs(sideCard.value) === value) {
-        return sideCard;
-      }
-      
-      // Also check dual cards
-      if (sideCard.variant === 'dual' && Math.abs(sideCard.value) === value) {
-        return sideCard;
-      }
-    }
-    
-    return null;
-  }
-
-  /**
-   * Comprehensive strategic analysis of the current game situation
-   * Evaluates all available options and their risks/rewards
-   */
-  private analyzeGameSituation(aiPlayer: Player, opponent: Player | undefined, gameState?: { players: Player[] }): {
-    bestMove: { action: { action: 'draw' | 'stand' | 'useSideCard', cardId?: string, modifier?: 'positive' | 'negative' }, confidence: number, reasoning: string } | null,
-    riskAssessment: { drawRisk: number, standRisk: number, sideCardRisks: { [cardId: string]: number } },
-    opportunities: string[]
-  } {
-    const currentScore = aiPlayer.score;
-    const opponentScore = opponent?.score || 0;
-    const opponentStanding = opponent?.isStanding || false;
-    const availableCards = aiPlayer.dealtSideCards?.filter(c => !c.isUsed) || [];
-    const mainDeckValues = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; // Possible next draws
-    
-    // Apply difficulty settings to strategic analysis
-    const { standThreshold, sideCardUsageRate, optimalPlayRate } = this.difficultySettings;
-    
-    let bestMove: { action: { action: 'draw' | 'stand' | 'useSideCard', cardId?: string, modifier?: 'positive' | 'negative' }, confidence: number, reasoning: string } | null = null;
-    const opportunities: string[] = [];
-    const riskAssessment = {
-      drawRisk: this.calculateDrawRisk(currentScore, mainDeckValues),
-      standRisk: this.calculateStandRisk(currentScore, opponentScore, opponentStanding),
-      sideCardRisks: {} as { [cardId: string]: number }
+    const scoreCard = (card: SideCard): number => {
+      const base: Record<SideCard['variant'], number> = {
+        dual: 10, variable: 9, tiebreaker: 8, flip_2_4: 6, flip_3_6: 6, double: 6, negative: 7, positive: 5,
+      };
+      const abs = Math.abs(card.value);
+      const rangeBonus = abs >= 3 && abs <= 6 ? 3 : abs >= 2 ? 1 : 0;
+      return base[card.variant] + (['dual', 'negative', 'positive'].includes(card.variant) ? rangeBonus : 0);
     };
-    
-    // Analyze each available side card with difficulty-adjusted thresholds
-    for (const card of availableCards) {
-      const cardAnalysis = this.analyzeSideCard(aiPlayer, opponent, card, gameState);
-      riskAssessment.sideCardRisks[card.id] = cardAnalysis.risk;
-      
-      // Apply difficulty-based confidence adjustment
-      let adjustedConfidence = cardAnalysis.confidence;
-      
-      // On easier difficulties, reduce confidence in complex plays
-      if (optimalPlayRate < 0.8) {
-        // Reduce confidence for special card plays on easier difficulties
-        if (['flip_2_4', 'flip_3_6', 'double'].includes(card.variant)) {
-          adjustedConfidence *= optimalPlayRate;
-        }
-      }
-      
-      // Apply side card usage rate as a multiplier
-      if (currentScore >= standThreshold) {
-        adjustedConfidence *= sideCardUsageRate;
-      }
-      
-      if (cardAnalysis.shouldUse && adjustedConfidence > 0.5) {
-        opportunities.push(cardAnalysis.opportunity);
-        
-        // Update best move if this card is better
-        if (!bestMove || adjustedConfidence > bestMove.confidence) {
-          bestMove = {
-            action: cardAnalysis.action,
-            confidence: adjustedConfidence,
-            reasoning: `${cardAnalysis.reasoning} (difficulty-adjusted confidence: ${adjustedConfidence.toFixed(2)})`
-          };
-        }
-      }
-    }
-    
-    // Consider offensive flip card strategies with difficulty adjustment
-    if (opponent && gameState && optimalPlayRate > 0.7) { // Only on medium/hard
-      const flipAnalysis = this.analyzeOffensiveFlipStrategies(aiPlayer, opponent);
-      if (flipAnalysis.shouldUse) {
-        const adjustedConfidence = flipAnalysis.confidence * optimalPlayRate;
-        opportunities.push(flipAnalysis.opportunity);
-        
-        if (!bestMove || adjustedConfidence > bestMove.confidence) {
-          bestMove = {
-            action: flipAnalysis.action,
-            confidence: adjustedConfidence,
-            reasoning: `${flipAnalysis.reasoning} (difficulty-adjusted)`
-          };
-        }
-      }
-    }
-    
-    // Consider if we should force opponent to use their cards (advanced strategy)
-    if (opponent && this.shouldForceOpponentResponse(aiPlayer, opponent) && optimalPlayRate > 0.8) {
-      opportunities.push("Force opponent to use defensive cards");
-    }
-    
-    return { bestMove, riskAssessment, opportunities };
+    return [...sideCards]
+      .sort((a, b) => scoreCard(b) - scoreCard(a))
+      .slice(0, 10)
+      .map(card => card.id);
   }
 
-  /**
-   * Calculate the risk of drawing a card from the main deck
-   */
-  private calculateDrawRisk(currentScore: number, mainDeckValues: number[]): number {
-    if (currentScore >= 20) return 1.0; // 100% risk if already at/over 20
-    
-    let bustCount = 0;
-    for (const value of mainDeckValues) {
-      if (currentScore + value > 20) {
-        bustCount++;
+  makeDecision(player: Player, state: DecisionState): AIDecision {
+    // A turn always starts with exactly one draw
+    if (!state.turnHasDrawn) return { action: 'draw' };
+
+    const opponent = state.players.find(p => p.id !== player.id);
+    const oppView: OpponentView = {
+      score: opponent?.score ?? 0,
+      standing: opponent?.isStanding ?? true,
+      tiebreaker: opponent?.tiebreaker ?? false,
+      sideCardsLeft: opponent?.dealtSideCards.filter(c => !c.isUsed).length ?? 0,
+    };
+    const unused = player.dealtSideCards.filter(c => !c.isUsed);
+    const evaluator = new Evaluator(this.settings, oppView);
+
+    // Option 0: play no side card this turn
+    const candidates: Array<{ value: number; decision: AIDecision }> = [];
+    const none = evaluator.finish(player.score, player.hand.length, unused, player.tiebreaker ?? false);
+    candidates.push({ value: none.value, decision: { action: none.stand ? 'stand' : 'endTurn' } });
+
+    if (!state.turnUsedSideCard) {
+      for (const play of enumeratePlays(unused, player, opponent)) {
+        const boardLen = player.hand.length + (play.addsCard ? 1 : 0);
+        if (player.hand.length >= MAX_BOARD && play.addsCard) continue;
+        const remaining = unused.filter(c => c.id !== play.card.id);
+        let value: number;
+        if (play.oppScore > 20) {
+          value = 1; // flip pushed the opponent over 20
+        } else {
+          const evalForPlay = play.oppScore === oppView.score ? evaluator : new Evaluator(this.settings, { ...oppView, score: play.oppScore });
+          value = evalForPlay.finish(play.myScore, boardLen, remaining, (player.tiebreaker ?? false) || play.tiebreaker).value;
+        }
+        value -= this.settings.sideCardCost;
+        candidates.push({
+          value,
+          decision: { action: 'useSideCard', cardId: play.card.id, modifier: play.modifier, magnitude: play.magnitude },
+        });
       }
     }
-    
-    return bustCount / mainDeckValues.length;
-  }
 
-  /**
-   * Calculate the risk of standing at current score
-   */
-  private calculateStandRisk(currentScore: number, opponentScore: number, opponentStanding: boolean): number {
-    if (currentScore === 20) return 0.0; // No risk at perfect score
-    if (currentScore > 20) return 1.0; // Already busted
-    
-    if (opponentStanding) {
-      // If opponent is standing, risk is based on whether we can beat them
-      if (currentScore > opponentScore) return 0.1; // Low risk if winning
-      if (currentScore === opponentScore) return 0.5; // Medium risk if tied
-      return 0.9; // High risk if losing
+    let best = candidates[0];
+    let bestValue = -Infinity;
+    for (const candidate of candidates) {
+      const noisy = candidate.value + (Math.random() * 2 - 1) * this.settings.noise;
+      if (noisy > bestValue) {
+        best = candidate;
+        bestValue = noisy;
+      }
     }
-    
-    // If opponent is still playing, risk depends on how close we are to 20
-    return (20 - currentScore) / 20; // Higher risk the further from 20
+    return best.decision;
   }
+}
 
-  /**
-   * Analyze a specific side card for strategic value
-   */
-  private analyzeSideCard(aiPlayer: Player, opponent: Player | undefined, card: SideCard, gameState?: { players: Player[] }): {
-    shouldUse: boolean,
-    confidence: number,
-    reasoning: string,
-    opportunity: string,
-    action: { action: 'draw' | 'stand' | 'useSideCard', cardId?: string, modifier?: 'positive' | 'negative' },
-    risk: number
-  } {
-    const currentScore = aiPlayer.score;
-    const opponentScore = opponent?.score || 0;
-    const opponentStanding = opponent?.isStanding || false;
-    
-    // Analyze different card types
+interface OpponentView {
+  score: number;
+  standing: boolean;
+  tiebreaker: boolean;
+  sideCardsLeft: number;
+}
+
+/** Enumerate every legal way to play each unused side card from the current position. */
+function enumeratePlays(cards: SideCard[], player: Player, opponent: Player | undefined): Play[] {
+  const plays: Play[] = [];
+  const score = player.score;
+  const oppScore = opponent?.score ?? 0;
+  const lastMain = [...player.hand].reverse().find(c => c.isMainDeck)?.value ?? 0;
+
+  const add = (card: SideCard, delta: number, extra: Partial<Play> = {}) => {
+    plays.push({ card, delta, myScore: score + delta, oppScore, addsCard: true, tiebreaker: false, ...extra });
+  };
+
+  for (const card of cards) {
+    const v = Math.abs(card.value);
     switch (card.variant) {
-      case 'positive':
-        return this.analyzePositiveCard(card, currentScore, opponentScore, opponentStanding);
-      
-      case 'negative':
-        return this.analyzeNegativeCard(card, currentScore);
-      
+      case 'positive': add(card, v); break;
+      case 'negative': add(card, -v); break;
       case 'dual':
-        return this.analyzeDualCard(card, currentScore, opponentScore, opponentStanding);
-      
-      case 'flip_2_4':
-      case 'flip_3_6':
-        return this.analyzeFlipCard(aiPlayer, opponent, card, gameState);
-      
-      case 'double':
-        return this.analyzeDoubleCard(aiPlayer, card, currentScore, opponentScore, opponentStanding);
-      
-      case 'tiebreaker':
-        return this.analyzeTiebreakerCard(card, currentScore, opponentScore, opponentStanding);
-      
-      default:
-        return {
-          shouldUse: false,
-          confidence: 0,
-          reasoning: 'Unknown card type',
-          opportunity: '',
-          action: { action: 'stand' },
-          risk: 0.5
-        };
-    }
-  }
-
-  /**
-   * Analyze positive card usage
-   */
-  private analyzePositiveCard(card: SideCard, currentScore: number, opponentScore: number, opponentStanding: boolean): {
-    shouldUse: boolean, confidence: number, reasoning: string, opportunity: string, action: { action: 'draw' | 'stand' | 'useSideCard', cardId?: string, modifier?: 'positive' | 'negative' }, risk: number
-  } {
-    const newScore = currentScore + card.value;
-    const risk = newScore > 20 ? 1.0 : 0.0;
-    
-    // Perfect score opportunity
-    if (newScore === 20) {
-      return {
-        shouldUse: true,
-        confidence: 0.95,
-        reasoning: `Using +${card.value} card achieves perfect score of 20`,
-        opportunity: `Perfect score with +${card.value} card`,
-        action: { action: 'useSideCard', cardId: card.id },
-        risk: 0.0
-      };
-    }
-    
-    // Good improvement without busting
-    if (newScore < 20 && newScore > currentScore) {
-      let confidence = 0.6;
-      
-      // Higher confidence if opponent is standing and we need to catch up
-      if (opponentStanding && newScore > opponentScore && opponentScore <= 20) {
-        confidence = 0.8;
-      }
-      
-      // Higher confidence if we're far from 20 and this gets us closer
-      if (currentScore <= 15 && newScore <= 18) {
-        confidence = 0.7;
-      }
-      
-      return {
-        shouldUse: true,
-        confidence,
-        reasoning: `Using +${card.value} improves score to ${newScore} without risk`,
-        opportunity: `Safe improvement to ${newScore}`,
-        action: { action: 'useSideCard', cardId: card.id },
-        risk: 0.0
-      };
-    }
-    
-    return {
-      shouldUse: false,
-      confidence: 0,
-      reasoning: `+${card.value} card would cause bust (${newScore})`,
-      opportunity: '',
-      action: { action: 'stand' },
-      risk
-    };
-  }
-
-  /**
-   * Analyze negative card usage
-   */
-  private analyzeNegativeCard(card: SideCard, currentScore: number): {
-    shouldUse: boolean, confidence: number, reasoning: string, opportunity: string, action: { action: 'draw' | 'stand' | 'useSideCard', cardId?: string, modifier?: 'positive' | 'negative' }, risk: number
-  } {
-    const newScore = currentScore - Math.abs(card.value);
-    
-    // If we're over 20, negative cards can save us
-    if (currentScore > 20 && newScore <= 20) {
-      return {
-        shouldUse: true,
-        confidence: 0.9,
-        reasoning: `Using ${card.value} card saves from bust (${currentScore} → ${newScore})`,
-        opportunity: `Bust recovery with ${card.value} card`,
-        action: { action: 'useSideCard', cardId: card.id },
-        risk: 0.0
-      };
-    }
-    
-    // Generally negative cards are defensive and less valuable when not busted
-    return {
-      shouldUse: false,
-      confidence: 0,
-      reasoning: `${card.value} card not beneficial at current score`,
-      opportunity: '',
-      action: { action: 'stand' },
-      risk: 0.3
-    };
-  }
-
-  /**
-   * Analyze dual card usage (can be positive or negative)
-   */
-  private analyzeDualCard(card: SideCard, currentScore: number, opponentScore: number, opponentStanding: boolean): {
-    shouldUse: boolean, confidence: number, reasoning: string, opportunity: string, action: { action: 'draw' | 'stand' | 'useSideCard', cardId?: string, modifier?: 'positive' | 'negative' }, risk: number
-  } {
-    const positiveScore = currentScore + card.value;
-    const negativeScore = currentScore - card.value;
-    
-    // Perfect score with positive
-    if (positiveScore === 20) {
-      return {
-        shouldUse: true,
-        confidence: 0.95,
-        reasoning: `Using dual ±${card.value} card positively achieves perfect score of 20`,
-        opportunity: `Perfect score with dual ±${card.value} card`,
-        action: { action: 'useSideCard', cardId: card.id, modifier: 'positive' },
-        risk: 0.0
-      };
-    }
-    
-    // Save from bust with negative
-    if (currentScore > 20 && negativeScore <= 20) {
-      return {
-        shouldUse: true,
-        confidence: 0.9,
-        reasoning: `Using dual ±${card.value} card negatively saves from bust (${currentScore} → ${negativeScore})`,
-        opportunity: `Bust recovery with dual ±${card.value} card`,
-        action: { action: 'useSideCard', cardId: card.id, modifier: 'negative' },
-        risk: 0.0
-      };
-    }
-    
-    // Good positive improvement
-    if (positiveScore < 20 && positiveScore > currentScore) {
-      let confidence = 0.7;
-      
-      if (opponentStanding && positiveScore > opponentScore && opponentScore <= 20) {
-        confidence = 0.8;
-      }
-      
-      return {
-        shouldUse: true,
-        confidence,
-        reasoning: `Using dual ±${card.value} card positively improves score to ${positiveScore}`,
-        opportunity: `Safe improvement to ${positiveScore}`,
-        action: { action: 'useSideCard', cardId: card.id, modifier: 'positive' },
-        risk: 0.0
-      };
-    }
-    
-    return {
-      shouldUse: false,
-      confidence: 0,
-      reasoning: `Dual ±${card.value} card not beneficial at current score`,
-      opportunity: '',
-      action: { action: 'stand' },
-      risk: 0.2
-    };
-  }
-
-  /**
-   * Analyze flip card usage with enhanced strategic considerations
-   */
-  private analyzeFlipCard(aiPlayer: Player, opponent: Player | undefined, card: SideCard, gameState?: { players: Player[] }): {
-    shouldUse: boolean, confidence: number, reasoning: string, opportunity: string, action: { action: 'draw' | 'stand' | 'useSideCard', cardId?: string, modifier?: 'positive' | 'negative' }, risk: number
-  } {
-    if (!opponent || !gameState) {
-      return {
-        shouldUse: false,
-        confidence: 0,
-        reasoning: 'No opponent data for flip card analysis',
-        opportunity: '',
-        action: { action: 'stand' },
-        risk: 0.5
-      };
-    }
-    
-    const flipTargets = card.variant === 'flip_2_4' ? [2, 4] : [3, 6];
-    const benefit = this.calculateFlipCardBenefit(aiPlayer, opponent, flipTargets);
-    
-    // Enhanced flip card analysis
-    const aiTargetCards = aiPlayer.hand.filter(c => flipTargets.includes(Math.abs(c.value)));
-    const opponentTargetCards = opponent.hand.filter(c => flipTargets.includes(Math.abs(c.value)));
-    
-    let strategicValue = benefit;
-    
-    // Bonus for disrupting opponent's good position
-    if (opponent.score >= 16 && opponent.score <= 20 && opponentTargetCards.length > 0) {
-      strategicValue += 3;
-    }
-    
-    // Bonus for helping us when we're in trouble
-    if (aiPlayer.score > 20 && aiTargetCards.length > 0) {
-      strategicValue += 5;
-    }
-    
-    // Bonus for creating pressure on opponent
-    if (opponent.dealtSideCards?.filter(c => !c.isUsed).length === 0 && opponentTargetCards.length > 0) {
-      strategicValue += 2; // Opponent has no cards to respond with
-    }
-    
-    if (strategicValue > 2) {
-      return {
-        shouldUse: true,
-        confidence: Math.min(0.9, 0.6 + (strategicValue * 0.1)),
-        reasoning: `Flip ${flipTargets.join('&')} card provides strategic advantage (value: ${strategicValue})`,
-        opportunity: `Disrupt opponent with ${flipTargets.join('&')} flip`,
-        action: { action: 'useSideCard', cardId: card.id },
-        risk: 0.1
-      };
-    }
-    
-    return {
-      shouldUse: false,
-      confidence: 0,
-      reasoning: `Flip ${flipTargets.join('&')} card not strategically beneficial`,
-      opportunity: '',
-      action: { action: 'stand' },
-      risk: 0.3
-    };
-  }
-
-  /**
-   * Analyze double card usage
-   */
-  private analyzeDoubleCard(aiPlayer: Player, card: SideCard, currentScore: number, opponentScore: number, opponentStanding: boolean): {
-    shouldUse: boolean, confidence: number, reasoning: string, opportunity: string, action: { action: 'draw' | 'stand' | 'useSideCard', cardId?: string, modifier?: 'positive' | 'negative' }, risk: number
-  } {
-    const lastCard = aiPlayer.hand[aiPlayer.hand.length - 1];
-    if (!lastCard || !lastCard.isMainDeck) {
-      return {
-        shouldUse: false,
-        confidence: 0,
-        reasoning: 'No main deck card to double',
-        opportunity: '',
-        action: { action: 'stand' },
-        risk: 0.5
-      };
-    }
-    
-    const doubledValue = lastCard.value * 2;
-    const newScore = currentScore + doubledValue - lastCard.value; // Replace last card's value with doubled
-    
-    // Perfect score with double
-    if (newScore === 20) {
-      return {
-        shouldUse: true,
-        confidence: 0.9,
-        reasoning: `Doubling ${lastCard.value} achieves perfect score of 20`,
-        opportunity: `Perfect score by doubling ${lastCard.value}`,
-        action: { action: 'useSideCard', cardId: card.id },
-        risk: 0.0
-      };
-    }
-    
-    // Good improvement without busting
-    if (newScore < 20 && newScore > currentScore) {
-      let confidence = 0.6;
-      
-      if (opponentStanding && newScore > opponentScore && opponentScore <= 20) {
-        confidence = 0.8;
-      }
-      
-      return {
-        shouldUse: true,
-        confidence,
-        reasoning: `Doubling ${lastCard.value} improves score to ${newScore}`,
-        opportunity: `Double ${lastCard.value} for score ${newScore}`,
-        action: { action: 'useSideCard', cardId: card.id },
-        risk: 0.0
-      };
-    }
-    
-    return {
-      shouldUse: false,
-      confidence: 0,
-      reasoning: `Doubling ${lastCard.value} would cause bust (${newScore})`,
-      opportunity: '',
-      action: { action: 'stand' },
-      risk: newScore > 20 ? 1.0 : 0.2
-    };
-  }
-
-  /**
-   * Analyze tiebreaker card usage
-   */
-  private analyzeTiebreakerCard(card: SideCard, currentScore: number, opponentScore: number, opponentStanding: boolean): {
-    shouldUse: boolean, confidence: number, reasoning: string, opportunity: string, action: { action: 'draw' | 'stand' | 'useSideCard', cardId?: string, modifier?: 'positive' | 'negative' }, risk: number
-  } {
-    // Tiebreaker is most valuable when scores are tied
-    if (currentScore === opponentScore && opponentStanding) {
-      return {
-        shouldUse: true,
-        confidence: 0.95,
-        reasoning: `Tiebreaker card wins tied round at ${currentScore}`,
-        opportunity: `Win tied round with tiebreaker`,
-        action: { action: 'useSideCard', cardId: card.id, modifier: 'positive' },
-        risk: 0.0
-      };
-    }
-    
-    // Also good for getting exactly one point when tied
-    if (currentScore + 1 === opponentScore && opponentStanding && opponentScore <= 20) {
-      return {
-        shouldUse: true,
-        confidence: 0.8,
-        reasoning: `Tiebreaker +1 ties the round at ${opponentScore}`,
-        opportunity: `Tie round with tiebreaker +1`,
-        action: { action: 'useSideCard', cardId: card.id, modifier: 'positive' },
-        risk: 0.0
-      };
-    }
-    
-    return {
-      shouldUse: false,
-      confidence: 0,
-      reasoning: 'Tiebreaker not needed in current situation',
-      opportunity: '',
-      action: { action: 'stand' },
-      risk: 0.1
-    };
-  }
-
-  /**
-   * Analyze offensive flip card strategies to disrupt opponent
-   */
-  private analyzeOffensiveFlipStrategies(aiPlayer: Player, opponent: Player): {
-    shouldUse: boolean, confidence: number, reasoning: string, opportunity: string, action: { action: 'draw' | 'stand' | 'useSideCard', cardId?: string, modifier?: 'positive' | 'negative' }
-  } {
-    const availableCards = aiPlayer.dealtSideCards?.filter(c => !c.isUsed) || [];
-    
-    for (const card of availableCards) {
-      if (card.variant === 'flip_2_4' || card.variant === 'flip_3_6') {
-        const flipTargets = card.variant === 'flip_2_4' ? [2, 4] : [3, 6];
-        
-        // Check if opponent has many target cards that are positive
-        const opponentTargetCards = opponent.hand.filter(c => 
-          flipTargets.includes(Math.abs(c.value)) && c.value > 0
-        );
-        
-        // If opponent has 2+ positive target cards and is in good position
-        if (opponentTargetCards.length >= 2 && opponent.score >= 16 && opponent.score <= 20) {
-          const potentialDamage = opponentTargetCards.reduce((sum, c) => sum + (c.value * 2), 0);
-          
-          if (potentialDamage >= 4) { // Significant disruption
-            return {
-              shouldUse: true,
-              confidence: 0.8,
-              reasoning: `Flip ${flipTargets.join('&')} will disrupt opponent's strong position`,
-              opportunity: `Offensive flip to damage opponent`,
-              action: { action: 'useSideCard', cardId: card.id }
-            };
-          }
+        add(card, v, { modifier: 'positive' });
+        add(card, -v, { modifier: 'negative' });
+        break;
+      case 'variable':
+        for (const m of [1, 2]) {
+          add(card, m, { modifier: 'positive', magnitude: m });
+          add(card, -m, { modifier: 'negative', magnitude: m });
         }
+        break;
+      case 'tiebreaker':
+        add(card, 1, { modifier: 'positive', tiebreaker: true });
+        add(card, -1, { modifier: 'negative', tiebreaker: true });
+        break;
+      case 'double':
+        if (lastMain !== 0) add(card, lastMain);
+        break;
+      case 'flip_2_4':
+      case 'flip_3_6': {
+        const targets = card.variant === 'flip_2_4' ? [2, 4] : [3, 6];
+        const flipSum = (hand: Player['hand']) =>
+          hand.reduce((sum, c) => sum + (targets.includes(Math.abs(c.value)) ? -c.value : c.value), 0);
+        const myScore = flipSum(player.hand);
+        plays.push({
+          card, delta: myScore - score, myScore,
+          oppScore: opponent ? flipSum(opponent.hand) : oppScore,
+          addsCard: false, tiebreaker: false,
+        });
+        break;
       }
     }
-    
-    return {
-      shouldUse: false,
-      confidence: 0,
-      reasoning: 'No offensive flip opportunities',
-      opportunity: '',
-      action: { action: 'stand' }
-    };
+  }
+  return plays;
+}
+
+/** Win-probability estimates for a fixed opponent position. */
+class Evaluator {
+  private standCache = new Map<string, number>();
+  private continueCache = new Map<string, number>();
+  private noCardCache = new Map<string, number>();
+  private settings: DifficultySettings;
+  private opp: OpponentView;
+
+  constructor(settings: DifficultySettings, opp: OpponentView) {
+    this.settings = settings;
+    this.opp = opp;
   }
 
-  /**
-   * Determine if we should try to force opponent to use their defensive cards
-   */
-  private shouldForceOpponentResponse(aiPlayer: Player, opponent: Player): boolean {
-    // If opponent has few cards left and we have good cards, we might want to pressure them
-    const opponentCardsLeft = opponent.dealtSideCards?.filter(c => !c.isUsed).length || 0;
-    const aiCardsLeft = aiPlayer.dealtSideCards?.filter(c => !c.isUsed).length || 0;
-    
-    // If we have more cards and opponent is in vulnerable position
-    return aiCardsLeft > opponentCardsLeft && opponent.score >= 16 && opponent.score < 20;
+  /** Best way to finish the turn at `score`: stand now, or end the turn and keep drawing. */
+  finish(score: number, boardLen: number, cards: SideCard[], tiebreaker: boolean): { value: number; stand: boolean } {
+    if (score > 20) return { value: 0, stand: false };
+    if (boardLen >= MAX_BOARD) return { value: 1, stand: true };
+    const standValue = this.standValue(score, tiebreaker);
+    // Standing at 20 is always right; otherwise compare against drawing on
+    if (score === 20) return { value: standValue, stand: true };
+    const continueValue = this.continueValue(score, boardLen, cards, tiebreaker, this.settings.lookahead);
+    return continueValue > standValue ? { value: continueValue, stand: false } : { value: standValue, stand: true };
   }
 
-  /**
-   * Get AI difficulty settings
-   */
-  static getDifficultySettings(difficulty: 'easy' | 'medium' | 'hard') {
-    switch (difficulty) {
-      case 'easy':
-        return {
-          standThreshold: 16, // AI stands at lower scores
-          sideCardUsageRate: 0.3, // Uses side cards less often
-          optimalPlayRate: 0.6, // Makes optimal decisions 60% of the time
-        };
-      case 'medium':
-        return {
-          standThreshold: 17,
-          sideCardUsageRate: 0.6,
-          optimalPlayRate: 0.8,
-        };
-      case 'hard':
-        return {
-          standThreshold: 18, // AI is more aggressive
-          sideCardUsageRate: 0.9, // Uses side cards very strategically
-          optimalPlayRate: 0.95, // Nearly perfect play
-        };
-      default:
-        return {
-          standThreshold: 17,
-          sideCardUsageRate: 0.6,
-          optimalPlayRate: 0.8,
-        };
+  /** Probability of winning the round if we stand on `score` now. Ties count as half. */
+  standValue(score: number, tiebreaker: boolean): number {
+    const key = `${score}:${tiebreaker}`;
+    const cached = this.standCache.get(key);
+    if (cached !== undefined) return cached;
+
+    const tieValue = tiebreaker && !this.opp.tiebreaker ? 1 : !tiebreaker && this.opp.tiebreaker ? 0 : 0.5;
+    let value: number;
+    if (this.opp.standing) {
+      value = score > this.opp.score ? 1 : score === this.opp.score ? tieValue : 0;
+    } else {
+      // Opponent keeps drawing until they beat us, tie, or bust. Their side cards can rescue some busts.
+      const rescue = Math.min(0.8, this.opp.sideCardsLeft * 0.22);
+      const memo = new Map<number, number>();
+      const oppOutcome = (x: number): number => {
+        // returns the opponent's expected share of the win (1 = they win)
+        if (x > 20) return rescue * 0.6;
+        if (x > score) return 1;
+        const cached = memo.get(x);
+        if (cached !== undefined) return cached;
+        const drawOn = DRAWS.reduce((sum, d) => sum + oppOutcome(x + d), 0) / DRAWS.length;
+        const result = x === score ? Math.max(1 - tieValue, drawOn) : drawOn;
+        memo.set(x, result);
+        return result;
+      };
+      value = 1 - oppOutcome(this.opp.score);
     }
+    this.standCache.set(key, value);
+    return value;
+  }
+
+  /**
+   * Exact value of a position if no further side cards are played: stand now, or keep drawing
+   * optimally. Used at the lookahead horizon so every option is judged over the same (unbounded)
+   * horizon instead of favouring positions that happen to have more cheap draws left.
+   */
+  private noCardValue(score: number, boardLen: number, tiebreaker: boolean): number {
+    if (score > 20) return 0;
+    if (boardLen >= MAX_BOARD) return 1;
+    const key = `${score}|${boardLen}|${tiebreaker}`;
+    const cached = this.noCardCache.get(key);
+    if (cached !== undefined) return cached;
+    const stand = this.standValue(score, tiebreaker);
+    let value = stand;
+    if (score < 20) {
+      const draw = DRAWS.reduce((sum, d) => sum + this.noCardValue(score + d, boardLen + 1, tiebreaker), 0) / DRAWS.length;
+      value = Math.max(stand, draw);
+    }
+    this.noCardCache.set(key, value);
+    return value;
+  }
+
+  /** Expected value of ending the turn at `score` and drawing again next turn. */
+  continueValue(score: number, boardLen: number, cards: SideCard[], tiebreaker: boolean, depth: number): number {
+    if (boardLen >= MAX_BOARD) return this.standValue(score, tiebreaker);
+    const key = `${score}|${boardLen}|${tiebreaker}|${depth}|${cards.map(c => c.id).join(',')}`;
+    const cached = this.continueCache.get(key);
+    if (cached !== undefined) return cached;
+    let total = 0;
+    for (const d of DRAWS) {
+      total += this.bestAfterDraw(score + d, d, boardLen + 1, cards, tiebreaker, depth - 1);
+    }
+    const value = total / DRAWS.length;
+    this.continueCache.set(key, value);
+    return value;
+  }
+
+  /** After drawing to `score`, pick the best of: no side card, or any one side card. */
+  private bestAfterDraw(score: number, drawn: number, boardLen: number, cards: SideCard[], tiebreaker: boolean, depth: number): number {
+    const settle = (s: number, len: number, remaining: SideCard[], tb: boolean): number => {
+      if (s > 20) return 0;
+      if (len >= MAX_BOARD) return 1;
+      if (depth <= 0 || remaining.length === 0) return this.noCardValue(s, len, tb);
+      const stand = this.standValue(s, tb);
+      if (s === 20) return stand;
+      return Math.max(stand, this.continueValue(s, len, remaining, tb, depth));
+    };
+
+    let best = settle(score, boardLen, cards, tiebreaker);
+    // Side cards only matter once the score is in the decision zone (or over 20)
+    if (boardLen >= MAX_BOARD || score < LOW_SCORE) return best;
+    for (const card of cards) {
+      const remaining = cards.filter(c => c.id !== card.id);
+      const v = Math.abs(card.value);
+      const deltas: Array<[number, boolean]> = [];
+      switch (card.variant) {
+        case 'positive': deltas.push([v, false]); break;
+        case 'negative': deltas.push([-v, false]); break;
+        case 'dual': deltas.push([v, false], [-v, false]); break;
+        case 'variable': deltas.push([1, false], [-1, false], [2, false], [-2, false]); break;
+        case 'tiebreaker': deltas.push([1, true], [-1, true]); break;
+        case 'double': deltas.push([drawn, false]); break;
+        default: break; // flips depend on the exact board; not modelled in lookahead
+      }
+      for (const [delta, tb] of deltas) {
+        const value = settle(score + delta, boardLen + 1, remaining, tiebreaker || tb) - this.settings.sideCardCost;
+        if (value > best) best = value;
+      }
+    }
+    return best;
   }
 }

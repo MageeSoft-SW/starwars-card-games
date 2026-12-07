@@ -8,6 +8,8 @@ import {
   Title3,
   makeStyles,
   tokens,
+  FluentProvider,
+  webDarkTheme,
   Dialog,
   DialogSurface,
   DialogBody,
@@ -28,13 +30,24 @@ import { useMultiplayer } from '../../contexts/MultiplayerContext';
 import RoundHistory from '../../components/RoundHistory';
 import type { GameState } from './types';
 import ActionLog from '../../components/ActionLog';
+import { BoardSlot, CardBack, DeckStack, GameCard, SetMarkers, TableSurface } from '../../components/svg';
 
 const useStyles = makeStyles({
+  tableTheme: {
+    height: '100%',
+    width: '100%',
+    backgroundColor: 'transparent',
+  },
+  tableContainer: {
+    position: 'relative',
+    backgroundColor: '#05090f',
+    color: tokens.colorNeutralForeground1,
+  },
   gameContainer: {
     display: 'flex',
     flexDirection: 'column',
-    height: '100vh',
-    width: '100vw',
+    height: '100%',
+    width: '100%',
     backgroundColor: tokens.colorNeutralBackground1,
     overflow: 'hidden',
   },
@@ -62,7 +75,10 @@ const useStyles = makeStyles({
     gridTemplateRows: '1fr',
     gap: tokens.spacingHorizontalM,
     padding: tokens.spacingVerticalM,
-    height: 'calc(100vh - 60px)',
+    height: '100%',
+    boxSizing: 'border-box',
+    position: 'relative',
+    zIndex: 1,
     width: '100%',
     overflow: 'hidden',
     maxWidth: '1400px',
@@ -75,10 +91,12 @@ const useStyles = makeStyles({
     flexDirection: 'column',
     alignItems: 'center',
     gap: tokens.spacingVerticalM,
-    backgroundColor: tokens.colorNeutralBackground2,
-    border: `2px solid ${tokens.colorNeutralStroke1}`,
-    borderRadius: tokens.borderRadiusLarge,
+    backgroundColor: 'rgba(12, 22, 36, 0.62)',
+    backdropFilter: 'blur(6px)',
+    border: '1px solid rgba(127, 216, 255, 0.22)',
+    borderRadius: tokens.borderRadiusXLarge,
     padding: tokens.spacingVerticalL,
+    overflowY: 'auto',
   // Ensure absolutely positioned badges (turn / status) anchor correctly even when not active
   position: 'relative',
   },
@@ -87,15 +105,16 @@ const useStyles = makeStyles({
     gridRow: '1',
     display: 'flex',
     flexDirection: 'column',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     alignItems: 'center',
     gap: tokens.spacingVerticalM,
-    backgroundColor: tokens.colorNeutralBackground3,
-    border: `2px solid ${tokens.colorNeutralStroke1}`,
-    borderRadius: tokens.borderRadiusLarge,
+    backgroundColor: 'rgba(12, 22, 36, 0.5)',
+    backdropFilter: 'blur(6px)',
+    border: '1px solid rgba(127, 216, 255, 0.18)',
+    borderRadius: tokens.borderRadiusXLarge,
     padding: tokens.spacingVerticalL,
-  maxHeight: '100%',
-  overflow: 'hidden',
+    maxHeight: '100%',
+    overflowY: 'auto',
   },
   primaryActions: {
     display: 'flex',
@@ -123,10 +142,12 @@ const useStyles = makeStyles({
     flexDirection: 'column',
     alignItems: 'center',
     gap: tokens.spacingVerticalM,
-    backgroundColor: tokens.colorNeutralBackground2,
-    border: `2px solid ${tokens.colorNeutralStroke1}`,
-    borderRadius: tokens.borderRadiusLarge,
+    backgroundColor: 'rgba(12, 22, 36, 0.62)',
+    backdropFilter: 'blur(6px)',
+    border: '1px solid rgba(127, 216, 255, 0.22)',
+    borderRadius: tokens.borderRadiusXLarge,
     padding: tokens.spacingVerticalL,
+    overflowY: 'auto',
   position: 'relative',
   },
   playingField: {
@@ -162,12 +183,12 @@ const useStyles = makeStyles({
     gridTemplateRows: 'repeat(3, 1fr)',
     gap: tokens.spacingHorizontalXS,
     width: '100%',
-  maxWidth: '300px', // 3 * (small card ~80px) + gaps/padding
-  minHeight: '360px',
-    padding: tokens.spacingVerticalM,
-    backgroundColor: tokens.colorSubtleBackground,
-    borderRadius: tokens.borderRadiusMedium,
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    maxWidth: '280px',
+    padding: tokens.spacingVerticalS,
+    backgroundColor: 'rgba(3, 8, 14, 0.45)',
+    borderRadius: tokens.borderRadiusLarge,
+    border: '1px solid rgba(127, 216, 255, 0.15)',
+    justifyItems: 'center',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -433,10 +454,6 @@ const useStyles = makeStyles({
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-  // Match PazaakCard small size height (110px) to avoid overflow clipping
-  minHeight: '110px',
-    border: `1px dashed ${tokens.colorNeutralStroke3}`,
-    borderRadius: tokens.borderRadiusMedium,
   },
   slotNumber: {
     color: tokens.colorNeutralForeground3,
@@ -457,12 +474,11 @@ const useStyles = makeStyles({
     alignItems: 'center',
   },
   activePlayer: {
-    boxShadow: tokens.shadow16,
-    border: `3px solid ${tokens.colorBrandStroke1}`,
+    boxShadow: '0 0 0 2px rgba(90, 180, 255, 0.85), 0 0 24px rgba(90, 180, 255, 0.35)',
     position: 'relative',
   },
   standingOutline: {
-    border: `3px solid ${tokens.colorPaletteGreenBorder2}`,
+    boxShadow: '0 0 0 2px rgba(79, 227, 154, 0.85), 0 0 20px rgba(79, 227, 154, 0.3)',
   },
   inactivePlayer: {
     opacity: 0.85,
@@ -483,13 +499,17 @@ const useStyles = makeStyles({
 
 interface PazaakGameLayoutProps {
   initialMode?: 'singleplayer' | 'multiplayer';
+  /** Navigate to the app-level multiplayer setup screen (host/join). */
+  onOpenMultiplayer?: () => void;
+  /** Return to the app's main menu. */
+  onExit?: () => void;
 }
 
-const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'singleplayer' }) => {
+const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'singleplayer', onOpenMultiplayer, onExit }) => {
   const styles = useStyles();
   const multiplayer = useMultiplayer();
   const [game, setGame] = useState<PazaakGame | null>(null);
-  const [gameState, setGameState] = useState<GameState | null>(null);
+  const [localGameState, setGameState] = useState<GameState | null>(null);
   const [gameMode, setGameMode] = useState<'menu' | 'vsAI' | 'multiplayer'>(
     initialMode === 'multiplayer' ? 'multiplayer' : 'menu'
   );
@@ -499,12 +519,11 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
   const [pendingStandScore, setPendingStandScore] = useState<number | null>(null);
   const [pendingEndTurnScore, setPendingEndTurnScore] = useState<number | null>(null);
 
-  // Sync multiplayer state with local game state
-  useEffect(() => {
-    if (multiplayer.state.gamePhase === 'playing' && multiplayer.state.gameState) {
-      setGameState(multiplayer.state.gameState);
-    }
-  }, [multiplayer.state.gameState, multiplayer.state.gamePhase]);
+  // In a live multiplayer match the host-synced state is authoritative; otherwise use the local engine state
+  const gameState: GameState | null =
+    multiplayer.state.gamePhase === 'playing' && multiplayer.state.gameState
+      ? multiplayer.state.gameState
+      : localGameState;
 
   // Auto-process AI turns when it's the AI's turn
   useEffect(() => {
@@ -539,9 +558,22 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
   }, [difficulty]);
 
   const handleStartMultiplayer = useCallback(() => {
-    // Set mode to multiplayer to trigger the proper screen
-    setGameMode('multiplayer');
-  }, []);
+    // Multiplayer needs a host/join connection first, which lives in the app-level setup screen
+    if (onOpenMultiplayer) {
+      onOpenMultiplayer();
+    } else {
+      setGameMode('multiplayer');
+    }
+  }, [onOpenMultiplayer]);
+
+  // Leaving a multiplayer screen should go back to the app menu, not the vs-AI menu
+  const exitMultiplayer = useCallback(() => {
+    if (onExit) {
+      onExit();
+    } else {
+      setGameMode('menu');
+    }
+  }, [onExit]);
 
   const handleSideCardsSelected = useCallback((selectedCardIds: string[]) => {
     if (game && gameState) {
@@ -600,32 +632,16 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
     }
   }, [game, gameState, gameMode, multiplayer]);
 
-  const handleDualCardSelection = useCallback((cardId: string, modifier: 'positive' | 'negative', alternateValue?: number) => {
-    console.log('🎴 handleDualCardSelection called with:', { cardId, modifier, alternateValue });
-
+  const handleDualCardSelection = useCallback((cardId: string, modifier: 'positive' | 'negative', magnitude?: number) => {
     if (gameMode === 'multiplayer' && multiplayer.state.isConnected) {
-      multiplayer.sendGameAction({ type: 'useSideCard', cardId, modifier, alternateValue });
+      multiplayer.sendGameAction({ type: 'useSideCard', cardId, modifier, magnitude });
       return;
     }
 
     if (game && gameState) {
       const currentPlayer = gameState.players[gameState.currentPlayerIndex];
       if (currentPlayer.id !== 'ai-player') {
-        const sideCard = currentPlayer.dealtSideCards.find(c => c.id === cardId);
-        if (sideCard) {
-          // For variable cards, we need to temporarily set the value
-          if (sideCard.variant === 'variable' && alternateValue !== undefined) {
-            const modifiedCard = { ...sideCard, value: alternateValue };
-            // We need to update the card in the player's hand temporarily
-            const cardIndex = currentPlayer.dealtSideCards.findIndex(c => c.id === cardId);
-            if (cardIndex !== -1) {
-              currentPlayer.dealtSideCards[cardIndex] = modifiedCard;
-            }
-          }
-
-          const newState = game.useSideCard(currentPlayer.id, cardId, modifier);
-          setGameState(newState);
-        }
+        setGameState(game.useSideCard(currentPlayer.id, cardId, modifier, magnitude));
       }
     }
   }, [game, gameState, gameMode, multiplayer]);
@@ -664,8 +680,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
           setEndTurnDialogOpen(true);
           return;
         }
-        const newStateImmediate = game.endTurn();
-        setGameState(newStateImmediate);
+        setGameState(game.endTurn(currentPlayer.id));
       }
     }
   }, [game, gameState, gameMode, multiplayer]);
@@ -674,7 +689,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
     if (!game || !gameState) return;
     const currentPlayer = gameState.players[gameState.currentPlayerIndex];
     if (currentPlayer.id === 'ai-player') return;
-    const newState = game.endTurn();
+    const newState = game.endTurn(currentPlayer.id);
     setGameState(newState);
     setEndTurnDialogOpen(false);
     setPendingEndTurnScore(null);
@@ -893,7 +908,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
                   <Button
                     appearance="primary"
                     size="large"
-                    onClick={() => setGameMode('menu')}
+                    onClick={exitMultiplayer}
                   >
                     Back to Menu
                   </Button>
@@ -939,7 +954,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
                     size="large"
                     onClick={() => {
                       multiplayer.leaveRoom();
-                      setGameMode('menu');
+                      exitMultiplayer();
                     }}
                   >
                     Leave Game
@@ -1046,7 +1061,9 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
           return card.variant && guard(card.variant) ? card.variant : undefined;
         };
         return (
-          <div className={styles.gameContainer}>
+          <FluentProvider theme={webDarkTheme} className={styles.tableTheme}>
+          <div className={`${styles.gameContainer} ${styles.tableContainer}`}>
+            <TableSurface />
             <div className={styles.sessionIndicator}>
               <div className={styles.sessionInfo}>
                 <Badge appearance="filled" color="success">{multiplayer.state.isHost ? 'Hosting' : 'Client'}</Badge>
@@ -1066,16 +1083,14 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
                 </div>
                 <div>
                   <Text size={300} weight="semibold" style={{ textAlign: 'center', marginBottom: tokens.spacingVerticalXS }}>Rounds Won</Text>
-                  <div className={styles.roundIndicators}>
-                    {Array.from({ length: 3 }, (_, i) => <div key={i} className={`${styles.roundIndicator} ${i < localPlayer.sets ? styles.roundWon : ''}`} />)}
-                  </div>
+                  <SetMarkers won={localPlayer.sets} />
                 </div>
                 <div className={styles.cardSequence}>
                   {Array.from({ length: 9 }, (_, idx) => {
                     const card = localPlayer.hand[idx];
                     return (
                       <div key={idx} className={styles.gridSlot}>
-                        {card ? <PazaakCardComponent value={card.value} isMainDeck={card.isMainDeck} variant={mapVar(card)} size="small" /> : <Text size={200} className={styles.slotNumber}>{idx + 1}</Text>}
+                        {card ? <PazaakCardComponent value={card.value} isMainDeck={card.isMainDeck} variant={mapVar(card)} size="small" onBoard /> : <BoardSlot index={idx + 1} />}
                       </div>
                     );
                   })}
@@ -1086,7 +1101,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
                     {localPlayer.dealtSideCards.map((card, idx) => {
                       if (card.variant === 'dual' || card.variant === 'tiebreaker' || card.variant === 'variable') {
                         return (
-                          <DualCardSelection key={idx} card={card} onSelect={(cardId, modifier, alternateValue) => multiplayer.sendGameAction({ type: 'useSideCard', cardId, modifier, alternateValue })}>
+                          <DualCardSelection key={idx} card={card} onSelect={(cardId, modifier, magnitude) => multiplayer.sendGameAction({ type: 'useSideCard', cardId, modifier, magnitude })}>
                             <PazaakCardComponent value={card.value} isMainDeck={false} variant={card.variant} disabled={!canUseSideCard || card.isUsed} isUsed={card.isUsed} />
                           </DualCardSelection>
                         );
@@ -1135,16 +1150,14 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
                   </div>
                   <div>
                     <Text size={300} weight="semibold" style={{ textAlign: 'center', marginBottom: tokens.spacingVerticalXS }}>Rounds Won</Text>
-                    <div className={styles.roundIndicators}>
-                      {Array.from({ length: 3 }, (_, i) => <div key={i} className={`${styles.roundIndicator} ${i < opponentPlayer.sets ? styles.roundWon : ''}`} />)}
-                    </div>
+                    <SetMarkers won={opponentPlayer.sets} />
                   </div>
                   <div className={styles.cardSequence}>
                     {Array.from({ length: 9 }, (_, idx) => {
                       const card = opponentPlayer.hand[idx];
                       return (
                         <div key={idx} className={styles.gridSlot}>
-                          {card ? <PazaakCardComponent value={card.value} isMainDeck={card.isMainDeck} variant={mapVar(card)} size="small" /> : <Text size={200} className={styles.slotNumber}>{idx + 1}</Text>}
+                          {card ? <PazaakCardComponent value={card.value} isMainDeck={card.isMainDeck} variant={mapVar(card)} size="small" onBoard /> : <BoardSlot index={idx + 1} />}
                         </div>
                       );
                     })}
@@ -1153,7 +1166,9 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
                     <Text size={300} weight="semibold" style={{ textAlign: 'center', marginBottom: tokens.spacingVerticalS }}>{opponentPlayer.name}'s Hand</Text>
                     <div className={styles.opponentSideCards}>
                       {opponentPlayer.dealtSideCards.map((card, idx) => (
-                        <div key={idx} className={`${styles.opponentSideCard} ${card.isUsed ? styles.usedOpponentCard : ''}`}>{card.isUsed ? <Text size={100}>✓</Text> : <Text size={200}>?</Text>}</div>
+                        card.isUsed
+                          ? <PazaakCardComponent key={idx} value={card.value} isMainDeck={false} variant={card.variant} size="tiny" isUsed />
+                          : <GameCard key={idx} size="tiny" label="Hidden side card"><CardBack /></GameCard>
                       ))}
                     </div>
                   </div>
@@ -1183,6 +1198,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
               )}
             </div>
           </div>
+          </FluentProvider>
         );
       }
     }
@@ -1195,7 +1211,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
             <div className={styles.menuCardContent}>
               <Text className={styles.menuDescription}>State: {multiplayer.state.gamePhase}</Text>
               <div className={styles.menuActions}>
-                <Button appearance="primary" size="large" onClick={() => setGameMode('menu')}>Back to Menu</Button>
+                <Button appearance="primary" size="large" onClick={exitMultiplayer}>Back to Menu</Button>
               </div>
             </div>
           </Card>
@@ -1230,7 +1246,8 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
     gameState.turnHasDrawn &&
     !gameState.turnUsedSideCard &&
     humanPlayer.dealtSideCards.some(card => !card.isUsed) &&
-    humanPlayer.hand.length < 9;
+    // A full board only has room for flip cards (they add no card)
+    (humanPlayer.hand.length < 9 || humanPlayer.dealtSideCards.some(card => !card.isUsed && card.variant.startsWith('flip')));
 
   // Official rule: Stand only after drawing this turn (turnHasDrawn)
   const canStand = gameState.gamePhase === 'playing' && isPlayerTurn && !humanPlayer.isStanding && gameState.turnHasDrawn;
@@ -1271,7 +1288,9 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
   }
 
   return (
-    <div className={styles.gameContainer}>
+    <FluentProvider theme={webDarkTheme} className={styles.tableTheme}>
+    <div className={`${styles.gameContainer} ${styles.tableContainer}`}>
+      <TableSurface />
       {/* End Turn Confirmation Dialog */}
       <Dialog open={endTurnDialogOpen} onOpenChange={(_, data) => { if (!data.open) { setEndTurnDialogOpen(false); setPendingEndTurnScore(null); } }}>
         <DialogSurface>
@@ -1323,7 +1342,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
         {/* Player Area - Left */}
         <div className={`${styles.playerArea} ${isPlayerTurn ? styles.activePlayer : styles.inactivePlayer} ${humanPlayer.isStanding ? styles.standingOutline : ''}`}>
           {isPlayerTurn && <Badge color="brand" className={styles.turnBadge}>Your Turn</Badge>}
-          {humanPlayer.isStanding && <Badge color={humanPlayer.score>20?'danger':'success'} className={styles.statusBadge}>{humanPlayer.score>20?'Busted':'Standing'}</Badge>}
+          {(humanPlayer.isStanding || humanPlayer.score > 20) && <Badge color={humanPlayer.score>20?'danger':'success'} className={styles.statusBadge}>{humanPlayer.score>20?(humanPlayer.isStanding?'Busted':'Over 20'):'Standing'}</Badge>}
           <div className={styles.scoreDisplay}>
             <div className={styles.playerName}>
               <Person24Regular />
@@ -1344,14 +1363,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
             <Text size={300} weight="semibold" style={{ textAlign: 'center', marginBottom: tokens.spacingVerticalXS }}>
               Rounds Won
             </Text>
-            <div className={styles.roundIndicators}>
-              {Array.from({ length: 3 }, (_, index) => (
-                <div
-                  key={index}
-                  className={`${styles.roundIndicator} ${index < humanPlayer.sets ? styles.roundWon : ''}`}
-                />
-              ))}
-            </div>
+            <div className={styles.roundIndicators}><SetMarkers won={humanPlayer.sets} /></div>
           </div>
 
           {/* Player's Card Sequence - 3x3 Grid */}
@@ -1361,11 +1373,9 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
               return (
                 <div key={index} className={styles.gridSlot}>
                   {card ? (
-                    <PazaakCardComponent value={card.value} isMainDeck={card.isMainDeck} variant={mapCardVariantForDisplay(card)} size="small" />
+                    <PazaakCardComponent value={card.value} isMainDeck={card.isMainDeck} variant={mapCardVariantForDisplay(card)} size="small" onBoard />
                   ) : (
-                    <Text size={200} className={styles.slotNumber}>
-                      {index + 1}
-                    </Text>
+                    <BoardSlot index={index + 1} />
                   )}
                 </div>
               );
@@ -1414,9 +1424,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
               })
               ) : (
                 Array.from({ length: 4 }, (_, index) => (
-                  <div key={index} className={styles.hiddenCard}>
-                    <Text size={300}>?</Text>
-                  </div>
+                  <GameCard key={index} size="normal" label="Side card not dealt yet"><CardBack /></GameCard>
                 ))
               )}
             </div>
@@ -1425,6 +1433,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
 
         {/* Center Area - Game Controls */}
         <div className={styles.centerArea}>
+          <DeckStack count={gameState.mainDeck.length} onClick={handleDrawCard} disabled={!canDrawCard} />
           {/* Primary Game Controls */}
           <div className={styles.primaryActions}>
             {gameState.gamePhase === 'playing' && (
@@ -1458,7 +1467,9 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
             {humanPlayer.score > 20 && (
               <div>
                 <Text size={300} color="red">
-                  {humanPlayer.name} BUSTED! ({humanPlayer.score})
+                  {gameState.gamePhase === 'playing' && !humanPlayer.isStanding
+                    ? `Over 20 (${humanPlayer.score}) — play a side card to recover, or you bust when your turn ends`
+                    : `${humanPlayer.name} BUSTED! (${humanPlayer.score})`}
                 </Text>
               </div>
             )}
@@ -1503,7 +1514,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
 
           <ActionLog gameState={gameState} />
           <div className={styles.secondaryActions}>
-            <Button appearance="outline" size="medium" onClick={() => window.location.reload()}>Forfeit</Button>
+            <Button appearance="outline" size="medium" onClick={() => game && setGameState(game.forfeit(humanPlayer.id))}>Forfeit</Button>
           </div>
         </div>
 
@@ -1532,14 +1543,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
               <Text size={300} weight="semibold" style={{ textAlign: 'center', marginBottom: tokens.spacingVerticalXS }}>
                 Rounds Won
               </Text>
-              <div className={styles.roundIndicators}>
-                {Array.from({ length: 3 }, (_, index) => (
-                  <div
-                    key={index}
-                    className={`${styles.roundIndicator} ${index < aiPlayer.sets ? styles.roundWon : ''}`}
-                  />
-                ))}
-              </div>
+              <div className={styles.roundIndicators}><SetMarkers won={aiPlayer.sets} /></div>
             </div>
 
             {/* Opponent's Card Sequence - 3x3 Grid */}
@@ -1549,11 +1553,9 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
                 return (
                   <div key={index} className={styles.gridSlot}>
                     {card ? (
-                      <PazaakCardComponent value={card.value} isMainDeck={card.isMainDeck} variant={mapCardVariantForDisplay(card)} size="small" />
+                      <PazaakCardComponent value={card.value} isMainDeck={card.isMainDeck} variant={mapCardVariantForDisplay(card)} size="small" onBoard />
                     ) : (
-                      <Text size={200} className={styles.slotNumber}>
-                        {index + 1}
-                      </Text>
+                      <BoardSlot index={index + 1} />
                     )}
                   </div>
                 );
@@ -1568,35 +1570,13 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
               <div className={styles.opponentSideCards}>
                 {aiPlayer.dealtSideCards && aiPlayer.dealtSideCards.length > 0 ? (
                   aiPlayer.dealtSideCards.map((card, index) => (
-                    <div
-                      key={index}
-                      className={`${styles.opponentSideCard} ${card.isUsed ? styles.usedOpponentCard : ''}`}
-                      title={card.isUsed ? `Used: ${card.description || card.variant}` : 'Unused side card'}
-                    >
-                      {card.isUsed ? (
-                        <div className={styles.usedCardInfo}>
-                          <Text size={100}>✓</Text>
-                          <Text size={100}>
-                            {card.variant === 'positive' ? `+${card.value}` :
-                              card.variant === 'negative' ? `-${card.value}` :
-                                card.variant === 'dual' ? `±${card.value}` :
-                                  card.variant === 'flip_2_4' ? '2&4' :
-                                    card.variant === 'flip_3_6' ? '3&6' :
-                                      card.variant === 'double' ? 'D' :
-                                        card.variant === 'tiebreaker' ? 'T' :
-                                          card.variant === 'variable' ? 'V' : '?'}
-                          </Text>
-                        </div>
-                      ) : (
-                        <Text size={200}>?</Text>
-                      )}
-                    </div>
+                    card.isUsed
+                      ? <PazaakCardComponent key={index} value={card.value} isMainDeck={false} variant={card.variant} size="tiny" isUsed />
+                      : <GameCard key={index} size="tiny" label="Hidden side card"><CardBack /></GameCard>
                   ))
                 ) : (
                   Array.from({ length: 4 }, (_, index) => (
-                    <div key={index} className={styles.opponentSideCard}>
-                      <Text size={200}>?</Text>
-                    </div>
+                    <GameCard key={index} size="tiny" label="Hidden side card"><CardBack /></GameCard>
                   ))
                 )}
               </div>
@@ -1662,7 +1642,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
               <Button
                 appearance="primary"
                 size="large"
-                onClick={() => window.location.reload()}
+                onClick={() => { setGame(null); setGameState(null); setGameMode('menu'); }}
                 className={styles.playAgainButton}
               >
                 Play Again
@@ -1672,6 +1652,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
         )}
       </div>
     </div>
+    </FluentProvider>
   );
 };
 
