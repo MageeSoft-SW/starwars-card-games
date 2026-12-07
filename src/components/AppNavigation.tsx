@@ -1,31 +1,26 @@
 import React from 'react';
 import {
   Nav,
-  NavItem,
   NavCategory,
   NavCategoryItem,
+  NavItem,
+  NavSectionHeader,
   NavSubItem,
   NavSubItemGroup,
-  NavSectionHeader,
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
-import {
-  Home24Regular,
-  CardUi24Regular,
-  Games24Regular,
-} from '@fluentui/react-icons';
-
-type NavTarget = 'menu' | 'pazaak' | 'pazaak-multiplayer' | 'pazaak-rules';
+import { CardUi24Regular, Games24Regular, Home24Regular } from '@fluentui/react-icons';
+import { isRoute, type Route } from '../navigation';
 
 interface AppNavigationProps {
-  currentGame: string;
-  onGameSelect: (game: NavTarget) => void;
+  route: Route;
+  onNavigate: (route: Route) => void;
 }
 
 const useStyles = makeStyles({
   nav: {
-    width: '250px',
+    width: '260px',
     flexShrink: 0,
     overflowY: 'auto',
     backgroundColor: tokens.colorNeutralBackground2,
@@ -33,43 +28,46 @@ const useStyles = makeStyles({
   },
 });
 
-const NAV_TARGETS: readonly NavTarget[] = ['menu', 'pazaak', 'pazaak-multiplayer', 'pazaak-rules'];
-
-const AppNavigation: React.FC<AppNavigationProps> = ({ currentGame, onGameSelect }) => {
+/** Persistent app sidebar. Item values are Route ids, so selection always mirrors the current screen. */
+const AppNavigation: React.FC<AppNavigationProps> = ({ route, onNavigate }) => {
   const styles = useStyles();
-  const selectedValue = (NAV_TARGETS as readonly string[]).includes(currentGame) ? currentGame : undefined;
-  const selectedCategoryValue = currentGame.startsWith('pazaak') ? 'pazaak' : undefined;
+  const category = route.startsWith('pazaak') ? 'pazaak' : route.startsWith('sabacc') ? 'sabacc' : '';
 
   return (
     <Nav
       className={styles.nav}
-      selectedValue={selectedValue}
-      selectedCategoryValue={selectedCategoryValue}
-      defaultOpenCategories={['pazaak']}
+      aria-label="Games"
+      selectedValue={route}
+      selectedCategoryValue={category}
+      defaultOpenCategories={['pazaak', 'sabacc']}
       onNavItemSelect={(_, data) => {
-        const value = data.value as string;
-        if ((NAV_TARGETS as readonly string[]).includes(value)) {
-          onGameSelect(value as NavTarget);
-        }
+        const value = String(data.value);
+        if (isRoute(value)) onNavigate(value);
       }}
     >
-      <NavItem icon={<Home24Regular />} value="menu">
-        Home
-      </NavItem>
+      <NavItem icon={<Home24Regular />} value="home">Home</NavItem>
 
       <NavSectionHeader>Games</NavSectionHeader>
 
       <NavCategory value="pazaak">
         <NavCategoryItem icon={<CardUi24Regular />}>Pazaak</NavCategoryItem>
         <NavSubItemGroup>
-          <NavSubItem value="pazaak">Vs AI</NavSubItem>
+          <NavSubItem value="pazaak">Play vs AI</NavSubItem>
           <NavSubItem value="pazaak-multiplayer">Multiplayer</NavSubItem>
           <NavSubItem value="pazaak-rules">Rules</NavSubItem>
         </NavSubItemGroup>
       </NavCategory>
 
-      <NavItem icon={<Games24Regular />} value="sabacc" disabled>
-        Sabacc (Coming Soon)
+      <NavCategory value="sabacc">
+        <NavCategoryItem icon={<Games24Regular />}>Corellian Spike Sabacc</NavCategoryItem>
+        <NavSubItemGroup>
+          <NavSubItem value="sabacc">Play vs AI</NavSubItem>
+          <NavSubItem value="sabacc-rules">Rules</NavSubItem>
+        </NavSubItemGroup>
+      </NavCategory>
+
+      <NavItem icon={<Games24Regular />} value="kessel" disabled>
+        Kessel Sabacc (coming soon)
       </NavItem>
     </Nav>
   );

@@ -56,3 +56,13 @@
     transition: none;
   }
 }
+
+@keyframes sw-die-roll {
+  0% { transform: rotate(-200deg) scale(0.6); opacity: 0.3; }
+  70% { transform: rotate(20deg) scale(1.08); opacity: 1; }
+  100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes sw-die-roll { from { opacity: 0.4; } to { opacity: 1; } }
+}

@@ -552,7 +552,7 @@ interface PazaakGameLayoutProps {
   onExit?: () => void;
 }
 
-const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'singleplayer', onOpenMultiplayer, onExit }) => {
+const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'singleplayer', onExit }) => {
   const styles = useStyles();
   const multiplayer = useMultiplayer();
   const [game, setGame] = useState<PazaakGame | null>(null);
@@ -604,14 +604,6 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
     setGameMode('vsAI');
   }, [difficulty]);
 
-  const handleStartMultiplayer = useCallback(() => {
-    // Multiplayer needs a host/join connection first, which lives in the app-level setup screen
-    if (onOpenMultiplayer) {
-      onOpenMultiplayer();
-    } else {
-      setGameMode('multiplayer');
-    }
-  }, [onOpenMultiplayer]);
 
   // Leaving a multiplayer screen should go back to the app menu, not the vs-AI menu
   const exitMultiplayer = useCallback(() => {
@@ -865,10 +857,10 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
       <div className={styles.gameContainer}>
         <div className={styles.menuContainer}>
           <Card>
-            <CardHeader header={<Title3>Pazaak Game</Title3>} />
+            <CardHeader header={<Title3>Pazaak vs AI</Title3>} />
             <div className={styles.menuCardContent}>
               <Text className={styles.menuDescription}>
-                Welcome to Pazaak, the classic Star Wars card game! Choose your game mode below.
+                Choose how strong the computer plays, then build your side deck.
               </Text>
 
               {/* Difficulty Selection */}
@@ -911,15 +903,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
                   onClick={handleStartVsAI}
                   icon={<Bot24Regular />}
                 >
-                  Play vs Computer
-                </Button>
-                <Button
-                  appearance="secondary"
-                  size="large"
-                  onClick={handleStartMultiplayer}
-                  icon={<Group24Regular />}
-                >
-                  Multiplayer
+                  Start game
                 </Button>
               </div>
             </div>

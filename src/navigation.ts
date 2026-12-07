@@ -1,0 +1,21 @@
+// Single source of truth for app navigation: every button, menu item and nav link
+// routes through these ids so the same label always goes to the same place.
+
+export type Route =
+  | 'home'
+  | 'pazaak'
+  | 'pazaak-multiplayer'
+  | 'pazaak-rules'
+  | 'sabacc'
+  | 'sabacc-rules';
+
+export const ROUTES: Record<Route, { game?: string; label: string }> = {
+  home: { label: 'Home' },
+  pazaak: { game: 'Pazaak', label: 'Play vs AI' },
+  'pazaak-multiplayer': { game: 'Pazaak', label: 'Multiplayer' },
+  'pazaak-rules': { game: 'Pazaak', label: 'Rules' },
+  sabacc: { game: 'Corellian Spike Sabacc', label: 'Play vs AI' },
+  'sabacc-rules': { game: 'Corellian Spike Sabacc', label: 'Rules' },
+};
+
+export const isRoute = (value: string): value is Route => value in ROUTES;
