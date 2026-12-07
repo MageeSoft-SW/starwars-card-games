@@ -8,8 +8,8 @@ import {
   Tooltip,
   makeStyles,
   tokens,
-  webDarkTheme,
 } from '@fluentui/react-components';
+import { tableTheme } from '../../theme/appTheme';
 import { ArrowShuffle20Regular, Delete20Regular, Checkmark20Filled } from '@fluentui/react-icons';
 import PazaakCardComponent from '../../components/PazaakCard';
 import { describeCardForA11y } from '../../components/pazaakCardText';
@@ -286,7 +286,7 @@ const SideDeckSelection: React.FC<SideDeckSelectionProps> = ({ playerName, sideC
 
   return (
     // Layout styles live on the inner div: FluentProvider copies its className onto portals (tooltips)
-    <FluentProvider theme={webDarkTheme} style={{ height: '100%', width: '100%', backgroundColor: 'transparent' }}>
+    <FluentProvider theme={tableTheme} style={{ height: '100%', width: '100%', backgroundColor: 'transparent' }}>
       <div className={styles.root}>
       <TableSurface />
       <div className={styles.layout}>

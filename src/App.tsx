@@ -1,29 +1,31 @@
 import { useState } from 'react';
 import {
-  Badge,
-  Body1,
   Breadcrumb,
   BreadcrumbButton,
   BreadcrumbDivider,
   BreadcrumbItem,
   Button,
-  Card,
-  FluentProvider,
+  Menu,
+  MenuItemRadio,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
   Text,
-  Title1,
-  Title3,
   Tooltip,
   makeStyles,
   tokens,
-  webLightTheme,
 } from '@fluentui/react-components';
 import {
-  Book24Regular,
-  Bot24Regular,
+  DarkTheme24Regular,
+  Desktop20Regular,
   Games24Regular,
-  Group24Regular,
   Navigation24Regular,
+  WeatherMoon20Regular,
+  WeatherSunny20Regular,
 } from '@fluentui/react-icons';
+import HomePage from './components/HomePage';
+import { useThemeMode } from './theme/useThemeMode';
+import type { ThemeMode } from './theme/themeContextValue';
 import PazaakGameLayout from './games/pazaak/PazaakGameLayout';
 import PazaakRules from './games/pazaak/PazaakRules';
 import SabaccGameLayout from './games/sabacc/SabaccGameLayout';
@@ -70,6 +72,13 @@ const useStyles = makeStyles({
     gap: tokens.spacingHorizontalS,
     minWidth: 0,
   },
+  brandText: {
+    '@media (max-width: 600px)': { display: 'none' },
+  },
+  crumbs: {
+    display: 'contents',
+    '@media (max-width: 900px)': { display: 'none' },
+  },
   headerRight: {
     display: 'flex',
     alignItems: 'center',
@@ -92,37 +101,6 @@ const useStyles = makeStyles({
     minHeight: 0,
     overflow: 'hidden',
   },
-  home: {
-    maxWidth: '1400px',
-    margin: '0 auto',
-    padding: 'clamp(16px, 2vw, 48px)',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalL,
-  },
-  menuGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-    gap: tokens.spacingVerticalL,
-  },
-  gameCard: {
-    padding: tokens.spacingVerticalL,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalS,
-  },
-  gameTitleRow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
-    flexWrap: 'wrap',
-  },
-  gameActions: {
-    display: 'flex',
-    gap: tokens.spacingHorizontalS,
-    flexWrap: 'wrap',
-    marginTop: 'auto',
-  },
 });
 
 const AppContent = () => {
@@ -130,6 +108,7 @@ const AppContent = () => {
   const [route, setRoute] = useState<Route>('home');
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(readSidebarPref);
   const multiplayer = useMultiplayer();
+  const { mode, setMode } = useThemeMode();
 
   const navigate = (next: Route) => setRoute(next);
   const goHome = () => setRoute('home');
@@ -140,49 +119,6 @@ const AppContent = () => {
       return !open;
     });
   };
-
-  const renderHome = () => (
-    <div className={styles.home}>
-      <Title1>Choose a game</Title1>
-      <div className={styles.menuGrid}>
-        <Card className={styles.gameCard}>
-          <div className={styles.gameTitleRow}>
-            <Title3>Pazaak</Title3>
-            <Badge appearance="filled" color="success">Available</Badge>
-          </div>
-          <Body1>Get as close to 20 as you can without going over, using the main deck and a hand of four side cards.</Body1>
-          <div className={styles.gameActions}>
-            <Button appearance="primary" icon={<Bot24Regular />} onClick={() => navigate('pazaak')}>Play vs AI</Button>
-            <Button icon={<Group24Regular />} onClick={() => navigate('pazaak-multiplayer')}>Multiplayer</Button>
-            <Button appearance="subtle" icon={<Book24Regular />} onClick={() => navigate('pazaak-rules')}>Rules</Button>
-          </div>
-        </Card>
-
-        <Card className={styles.gameCard}>
-          <div className={styles.gameTitleRow}>
-            <Title3>Corellian Spike Sabacc</Title3>
-            <Badge appearance="filled" color="success">Available</Badge>
-          </div>
-          <Body1>Get your hand as close to zero as you can across three rounds of trading, betting and spike dice. A Sabacc wins the Sabacc pot.</Body1>
-          <div className={styles.gameActions}>
-            <Button appearance="primary" icon={<Bot24Regular />} onClick={() => navigate('sabacc')}>Play vs AI</Button>
-            <Tooltip content="Multiplayer Sabacc is coming soon" relationship="label">
-              <Button icon={<Group24Regular />} disabled>Multiplayer</Button>
-            </Tooltip>
-            <Button appearance="subtle" icon={<Book24Regular />} onClick={() => navigate('sabacc-rules')}>Rules</Button>
-          </div>
-        </Card>
-
-        <Card className={styles.gameCard}>
-          <div className={styles.gameTitleRow}>
-            <Title3>Kessel Sabacc</Title3>
-            <Badge appearance="filled" color="warning">Coming soon</Badge>
-          </div>
-          <Body1>A faster Sabacc variant with impostor cards and two-card hands.</Body1>
-        </Card>
-      </div>
-    </div>
-  );
 
   const renderRoute = () => {
     switch (route) {
@@ -199,7 +135,7 @@ const AppContent = () => {
       case 'sabacc-rules':
         return <SabaccRules onBack={goHome} onPlay={() => navigate('sabacc')} />;
       default:
-        return renderHome();
+        return <HomePage onNavigate={navigate} />;
     }
   };
 
@@ -216,11 +152,11 @@ const AppContent = () => {
           <Breadcrumb aria-label="Location" size="large">
             <BreadcrumbItem>
               <BreadcrumbButton icon={<Games24Regular />} onClick={goHome} current={route === 'home'}>
-                Star Wars Card Games
+                <span className={styles.brandText}>Star Wars Card Games</span>
               </BreadcrumbButton>
             </BreadcrumbItem>
             {info.game && (
-              <>
+              <span className={styles.crumbs}>
                 <BreadcrumbDivider />
                 <BreadcrumbItem>
                   <Text weight="semibold">{info.game}</Text>
@@ -229,12 +165,29 @@ const AppContent = () => {
                 <BreadcrumbItem>
                   <BreadcrumbButton current>{info.label}</BreadcrumbButton>
                 </BreadcrumbItem>
-              </>
+              </span>
             )}
           </Breadcrumb>
         </div>
         <div className={styles.headerRight}>
           <AudioPlayer title="Music" autoPlay={true} loop={true} volume={0.3} />
+          <Menu
+            checkedValues={{ theme: [mode] }}
+            onCheckedValueChange={(_, data) => setMode(data.checkedItems[0] as ThemeMode)}
+          >
+            <MenuTrigger disableButtonEnhancement>
+              <Tooltip content="Theme" relationship="label">
+                <Button appearance="subtle" icon={<DarkTheme24Regular />} />
+              </Tooltip>
+            </MenuTrigger>
+            <MenuPopover>
+              <MenuList>
+                <MenuItemRadio name="theme" value="system" icon={<Desktop20Regular />}>System</MenuItemRadio>
+                <MenuItemRadio name="theme" value="light" icon={<WeatherSunny20Regular />}>Light</MenuItemRadio>
+                <MenuItemRadio name="theme" value="dark" icon={<WeatherMoon20Regular />}>Dark</MenuItemRadio>
+              </MenuList>
+            </MenuPopover>
+          </Menu>
         </div>
       </header>
 
@@ -250,14 +203,12 @@ const AppContent = () => {
 
 function App() {
   return (
-    <FluentProvider theme={webLightTheme}>
-      <NotificationProvider>
-        <MultiplayerProvider>
-          <SvgDefs />
-          <AppContent />
-        </MultiplayerProvider>
-      </NotificationProvider>
-    </FluentProvider>
+    <NotificationProvider>
+      <MultiplayerProvider>
+        <SvgDefs />
+        <AppContent />
+      </MultiplayerProvider>
+    </NotificationProvider>
   );
 }
 

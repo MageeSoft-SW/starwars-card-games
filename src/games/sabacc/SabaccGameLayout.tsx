@@ -11,8 +11,8 @@ import {
   Tooltip,
   makeStyles,
   tokens,
-  webDarkTheme,
 } from '@fluentui/react-components';
+import { tableTheme } from '../../theme/appTheme';
 import { Book20Regular, Home20Regular } from '@fluentui/react-icons';
 import {
   CardBack,
@@ -299,7 +299,7 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
   // ---------- setup ----------
   if (!game || !view || !me) {
     return (
-      <FluentProvider theme={webDarkTheme} style={DARK_STYLE}>
+      <FluentProvider theme={tableTheme} style={DARK_STYLE}>
         <div className={styles.root}>
           <TableSurface accent="#ffcc47" />
           <div className={styles.setup}>
@@ -368,7 +368,7 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
   };
 
   return (
-    <FluentProvider theme={webDarkTheme} style={DARK_STYLE}>
+    <FluentProvider theme={tableTheme} style={DARK_STYLE}>
       <div className={styles.root}>
         <TableSurface accent="#ffcc47" />
         <div className={styles.table}>

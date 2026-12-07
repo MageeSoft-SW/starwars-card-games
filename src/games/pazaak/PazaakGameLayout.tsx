@@ -9,7 +9,6 @@ import {
   makeStyles,
   tokens,
   FluentProvider,
-  webDarkTheme,
   Dialog,
   DialogSurface,
   DialogBody,
@@ -17,6 +16,7 @@ import {
   DialogContent,
   DialogActions,
 } from '@fluentui/react-components';
+import { tableTheme } from '../../theme/appTheme';
 import {
   Bot24Regular,
   Person24Regular,
@@ -1092,7 +1092,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
           return card.variant && guard(card.variant) ? card.variant : undefined;
         };
         return (
-          <FluentProvider theme={webDarkTheme} style={TABLE_THEME_STYLE}>
+          <FluentProvider theme={tableTheme} style={TABLE_THEME_STYLE}>
           <div className={`${styles.gameContainer} ${styles.tableContainer}`}>
             <TableSurface />
             <div className={styles.sessionIndicator}>
@@ -1319,7 +1319,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
   }
 
   return (
-    <FluentProvider theme={webDarkTheme} style={TABLE_THEME_STYLE}>
+    <FluentProvider theme={tableTheme} style={TABLE_THEME_STYLE}>
     <div className={`${styles.gameContainer} ${styles.tableContainer}`}>
       <TableSurface />
       {/* End Turn Confirmation Dialog */}

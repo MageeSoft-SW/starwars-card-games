@@ -10,3 +10,9 @@
   margin-left: 4px;
   white-space: nowrap;
 }
+
+@media (max-width: 900px) {
+  .audio-player-text {
+    display: none;
+  }
+}

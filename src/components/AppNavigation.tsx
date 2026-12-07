@@ -66,6 +66,9 @@ const AppNavigation: React.FC<AppNavigationProps> = ({ route, onNavigate }) => {
         </NavSubItemGroup>
       </NavCategory>
 
+      <NavItem icon={<Games24Regular />} value="dejarik" disabled>
+        Dejarik (coming soon)
+      </NavItem>
       <NavItem icon={<Games24Regular />} value="kessel" disabled>
         Kessel Sabacc (coming soon)
       </NavItem>
