@@ -35,6 +35,7 @@ import PazaakGameLayout from './games/pazaak/PazaakGameLayout';
 import PazaakRules from './games/pazaak/PazaakRules';
 import SabaccGameLayout from './games/sabacc/SabaccGameLayout';
 import SabaccRules from './games/sabacc/SabaccRules';
+import SabaccOnline from './games/sabacc/SabaccOnline';
 import DejarikGameLayout from './games/dejarik/DejarikGameLayout';
 import DejarikRules from './games/dejarik/DejarikRules';
 import MultiplayerSetup from './components/MultiplayerSetup';
@@ -120,13 +121,13 @@ const AppContent = () => {
 
   // Game screens stay mounted once opened, so navigating away pauses a match instead of losing it
   const [mountedGames, setMountedGames] = useState<GameRoute[]>([]);
-  const [sessionKeys, setSessionKeys] = useState<Record<GameRoute, number>>({ pazaak: 0, 'pazaak-multiplayer': 0, sabacc: 0, dejarik: 0 });
+  const [sessionKeys, setSessionKeys] = useState<Record<GameRoute, number>>({ pazaak: 0, 'pazaak-multiplayer': 0, sabacc: 0, 'sabacc-multiplayer': 0, dejarik: 0 });
   const [rulesFor, setRulesFor] = useState<'pazaak' | 'sabacc' | 'dejarik' | null>(null);
 
   const navigate = (next: Route) => {
     // Rules for the game you are playing open as an overlay instead of leaving the table
     if (next === 'pazaak-rules' && (route === 'pazaak' || route === 'pazaak-multiplayer')) { setRulesFor('pazaak'); return; }
-    if (next === 'sabacc-rules' && route === 'sabacc') { setRulesFor('sabacc'); return; }
+    if (next === 'sabacc-rules' && (route === 'sabacc' || route === 'sabacc-multiplayer')) { setRulesFor('sabacc'); return; }
     if (next === 'dejarik-rules' && route === 'dejarik') { setRulesFor('dejarik'); return; }
     if (isGameRoute(next)) setMountedGames(g => (g.includes(next) ? g : [...g, next]));
     setRoute(next);
@@ -155,7 +156,9 @@ const AppContent = () => {
           ? <PazaakGameLayout initialMode="multiplayer" onOpenMultiplayer={() => navigate('pazaak-multiplayer')} onOpenRules={() => setRulesFor('pazaak')} onExit={() => exitGame('pazaak-multiplayer')} />
           : <MultiplayerSetup onGameStart={() => { /* screen switches when the multiplayer phase becomes 'playing' */ }} />;
       case 'sabacc':
-        return <SabaccGameLayout onExit={() => exitGame('sabacc')} onOpenRules={() => setRulesFor('sabacc')} />;
+        return <SabaccGameLayout onExit={() => exitGame('sabacc')} onOpenRules={() => setRulesFor('sabacc')} onOpenMultiplayer={() => navigate('sabacc-multiplayer')} />;
+      case 'sabacc-multiplayer':
+        return <SabaccOnline onExit={() => exitGame('sabacc-multiplayer')} onOpenRules={() => setRulesFor('sabacc')} />;
       case 'dejarik':
         return <DejarikGameLayout onExit={() => exitGame('dejarik')} onOpenRules={() => setRulesFor('dejarik')} />;
     }

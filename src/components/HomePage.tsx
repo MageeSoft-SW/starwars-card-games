@@ -1,5 +1,5 @@
 import React from 'react';
-import { Badge, Button, Text, Tooltip, makeStyles, tokens } from '@fluentui/react-components';
+import { Badge, Button, Text, makeStyles, tokens } from '@fluentui/react-components';
 import { Book20Regular, Bot20Regular, Group20Regular } from '@fluentui/react-icons';
 import { FLUID_TYPE, GameCard, PazaakCardFace, SabaccCardFace, TableSurface } from './svg';
 import { useThemeMode } from '../theme/useThemeMode';
@@ -205,13 +205,11 @@ const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 <Text className={styles.tileTitle}>Corellian Spike Sabacc</Text>
                 <Badge appearance="tint" color="success">Available</Badge>
               </div>
-              <Text className={styles.meta}>2–6 PLAYERS · VS AI</Text>
+              <Text className={styles.meta}>2–6 PLAYERS · VS AI · ONLINE</Text>
               <Text>Get your hand as close to zero as you can across three rounds of trading, betting and spike dice. A Sabacc wins the Sabacc pot.</Text>
               <div className={styles.actions}>
                 <Button appearance="primary" icon={<Bot20Regular />} onClick={() => onNavigate('sabacc')}>Play vs AI</Button>
-                <Tooltip content="Multiplayer Sabacc is coming soon" relationship="label">
-                  <Button icon={<Group20Regular />} disabled>Multiplayer</Button>
-                </Tooltip>
+                <Button icon={<Group20Regular />} onClick={() => onNavigate('sabacc-multiplayer')}>Multiplayer</Button>
                 <Button appearance="subtle" icon={<Book20Regular />} onClick={() => onNavigate('sabacc-rules')}>Rules</Button>
               </div>
             </div>
