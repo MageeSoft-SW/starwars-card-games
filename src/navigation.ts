@@ -7,7 +7,9 @@ export type Route =
   | 'pazaak-multiplayer'
   | 'pazaak-rules'
   | 'sabacc'
-  | 'sabacc-rules';
+  | 'sabacc-rules'
+  | 'dejarik'
+  | 'dejarik-rules';
 
 export const ROUTES: Record<Route, { game?: string; label: string }> = {
   home: { label: 'Home' },
@@ -16,9 +18,11 @@ export const ROUTES: Record<Route, { game?: string; label: string }> = {
   'pazaak-rules': { game: 'Pazaak', label: 'Rules' },
   sabacc: { game: 'Corellian Spike Sabacc', label: 'Play vs AI' },
   'sabacc-rules': { game: 'Corellian Spike Sabacc', label: 'Rules' },
+  dejarik: { game: 'Dejarik', label: 'Play' },
+  'dejarik-rules': { game: 'Dejarik', label: 'Rules' },
 };
 
 export const isRoute = (value: string): value is Route => value in ROUTES;
 
-export type GameRoute = 'pazaak' | 'pazaak-multiplayer' | 'sabacc';
-export const isGameRoute = (r: Route): r is GameRoute => r === 'pazaak' || r === 'pazaak-multiplayer' || r === 'sabacc';
+export type GameRoute = 'pazaak' | 'pazaak-multiplayer' | 'sabacc' | 'dejarik';
+export const isGameRoute = (r: Route): r is GameRoute => r === 'pazaak' || r === 'pazaak-multiplayer' || r === 'sabacc' || r === 'dejarik';

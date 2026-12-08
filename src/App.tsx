@@ -35,6 +35,8 @@ import PazaakGameLayout from './games/pazaak/PazaakGameLayout';
 import PazaakRules from './games/pazaak/PazaakRules';
 import SabaccGameLayout from './games/sabacc/SabaccGameLayout';
 import SabaccRules from './games/sabacc/SabaccRules';
+import DejarikGameLayout from './games/dejarik/DejarikGameLayout';
+import DejarikRules from './games/dejarik/DejarikRules';
 import MultiplayerSetup from './components/MultiplayerSetup';
 import AppNavigation from './components/AppNavigation';
 import { NotificationProvider } from './components/NotificationSystem';
@@ -118,13 +120,14 @@ const AppContent = () => {
 
   // Game screens stay mounted once opened, so navigating away pauses a match instead of losing it
   const [mountedGames, setMountedGames] = useState<GameRoute[]>([]);
-  const [sessionKeys, setSessionKeys] = useState<Record<GameRoute, number>>({ pazaak: 0, 'pazaak-multiplayer': 0, sabacc: 0 });
-  const [rulesFor, setRulesFor] = useState<'pazaak' | 'sabacc' | null>(null);
+  const [sessionKeys, setSessionKeys] = useState<Record<GameRoute, number>>({ pazaak: 0, 'pazaak-multiplayer': 0, sabacc: 0, dejarik: 0 });
+  const [rulesFor, setRulesFor] = useState<'pazaak' | 'sabacc' | 'dejarik' | null>(null);
 
   const navigate = (next: Route) => {
     // Rules for the game you are playing open as an overlay instead of leaving the table
     if (next === 'pazaak-rules' && (route === 'pazaak' || route === 'pazaak-multiplayer')) { setRulesFor('pazaak'); return; }
     if (next === 'sabacc-rules' && route === 'sabacc') { setRulesFor('sabacc'); return; }
+    if (next === 'dejarik-rules' && route === 'dejarik') { setRulesFor('dejarik'); return; }
     if (isGameRoute(next)) setMountedGames(g => (g.includes(next) ? g : [...g, next]));
     setRoute(next);
   };
@@ -153,6 +156,8 @@ const AppContent = () => {
           : <MultiplayerSetup onGameStart={() => { /* screen switches when the multiplayer phase becomes 'playing' */ }} />;
       case 'sabacc':
         return <SabaccGameLayout onExit={() => exitGame('sabacc')} onOpenRules={() => setRulesFor('sabacc')} />;
+      case 'dejarik':
+        return <DejarikGameLayout onExit={() => exitGame('dejarik')} onOpenRules={() => setRulesFor('dejarik')} />;
     }
   };
 
@@ -162,6 +167,8 @@ const AppContent = () => {
         return <PazaakRules onBack={goHome} onPlayAI={() => navigate('pazaak')} onPlayPvP={() => navigate('pazaak-multiplayer')} />;
       case 'sabacc-rules':
         return <SabaccRules onBack={goHome} onPlay={() => navigate('sabacc')} />;
+      case 'dejarik-rules':
+        return <DejarikRules onBack={goHome} onPlay={() => navigate('dejarik')} />;
       case 'home':
         return <HomePage onNavigate={navigate} />;
       default:
@@ -253,11 +260,12 @@ const AppContent = () => {
         </main>
         <RulesDialog
           open={rulesFor !== null}
-          title={rulesFor === 'sabacc' ? 'Corellian Spike Sabacc rules' : 'Pazaak rules'}
+          title={rulesFor === 'sabacc' ? 'Corellian Spike Sabacc rules' : rulesFor === 'dejarik' ? 'Dejarik rules' : 'Pazaak rules'}
           onClose={() => setRulesFor(null)}
         >
           {rulesFor === 'pazaak' && <PazaakRules embedded onBack={() => setRulesFor(null)} onPlayAI={() => setRulesFor(null)} onPlayPvP={() => setRulesFor(null)} />}
           {rulesFor === 'sabacc' && <SabaccRules embedded onBack={() => setRulesFor(null)} onPlay={() => setRulesFor(null)} />}
+          {rulesFor === 'dejarik' && <DejarikRules embedded onBack={() => setRulesFor(null)} onPlay={() => setRulesFor(null)} />}
         </RulesDialog>
       </div>
     </div>

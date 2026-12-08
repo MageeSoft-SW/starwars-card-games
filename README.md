@@ -1,6 +1,6 @@
 # Star Wars Card Games
 
-Star Wars inspired card games in the browser: **Pazaak** (vs AI and peer-to-peer multiplayer) and **Corellian Spike Sabacc** (vs 1–5 AI opponents). Dejarik and Kessel Sabacc are planned.
+Star Wars inspired card games in the browser: **Pazaak** (vs AI and peer-to-peer multiplayer) **Corellian Spike Sabacc** (vs 1–5 AI opponents) and **Dejarik**, the holo-board strategy game (vs AI or two players on one screen). Kessel Sabacc is planned.
 
 ## Tech stack
 
@@ -46,6 +46,7 @@ src/
   components/      Shared UI: navigation, setup screens, SVG art, avatars, logs
   games/pazaak/    Pazaak engine, AI, terminal UI
   games/sabacc/    Corellian Spike Sabacc engine, hand evaluator, AI, table UI
+  games/dejarik/   Dejarik board topology, rules engine, alpha-beta AI, SVG holo-board
   contexts/        Multiplayer and notification contexts
   theme/           Light/dark themes and interface zoom
   tests/           bun:test specs (rules and regression tests)

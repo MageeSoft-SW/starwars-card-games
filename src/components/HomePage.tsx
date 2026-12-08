@@ -131,11 +131,12 @@ const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           <h1 id="home-title" className={`${styles.title} ${dark ? styles.titleDark : ''}`}>Star Wars Card Games</h1>
           <Text className={styles.lead}>
             Pull up a chair at the cantina. Beat the house at Pazaak, bluff your way through a hand of Corellian Spike Sabacc,
-            or challenge a friend online.
+            outthink a holo-board opponent at Dejarik, or challenge a friend online.
           </Text>
           <div className={styles.ctas}>
             <Button appearance="primary" size="large" className={styles.cta} icon={<Bot20Regular />} onClick={() => onNavigate('pazaak')}>Play Pazaak</Button>
             <Button size="large" className={styles.cta} icon={<Bot20Regular />} onClick={() => onNavigate('sabacc')}>Play Sabacc</Button>
+            <Button size="large" className={styles.cta} icon={<Bot20Regular />} onClick={() => onNavigate('dejarik')}>Play Dejarik</Button>
           </div>
         </div>
         <div className={styles.fan} aria-hidden="true">
@@ -217,8 +218,8 @@ const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           </article>
 
           <article className={styles.tile}>
-            <div className={`${styles.tileArt} ${styles.dim}`}>
-              <TableSurface accent="#b98cff" />
+            <div className={styles.tileArt}>
+              <TableSurface accent="#7fd8ff" />
               <svg viewBox="-60 -60 120 120" style={{ position: 'relative', zIndex: 1, height: '80%' }} aria-hidden="true">
                 <g fill="none" stroke="#7fd8ff" strokeOpacity="0.6">
                   <circle r="54" strokeWidth="1.5" />
@@ -234,10 +235,14 @@ const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
             <div className={styles.tileBody}>
               <div className={styles.tileHead}>
                 <Text className={styles.tileTitle}>Dejarik</Text>
-                <Badge appearance="tint" color="warning">Coming soon</Badge>
+                <Badge appearance="tint" color="success">Available</Badge>
               </div>
-              <Text className={styles.meta}>1 V 1 · VS AI</Text>
-              <Text>The holographic strategy game played on a circular board: four creatures a side, fighting for control of the rings.</Text>
+              <Text className={styles.meta}>1 V 1 · VS AI · SAME SCREEN</Text>
+              <Text>The holographic strategy game played on a round board: four creatures a side. Move or attack, chain your captures, and take every enemy creature.</Text>
+              <div className={styles.actions}>
+                <Button appearance="primary" icon={<Bot20Regular />} onClick={() => onNavigate('dejarik')}>Play</Button>
+                <Button appearance="subtle" icon={<Book20Regular />} onClick={() => onNavigate('dejarik-rules')}>Rules</Button>
+              </div>
             </div>
           </article>
 

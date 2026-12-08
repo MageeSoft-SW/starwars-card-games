@@ -31,7 +31,7 @@ const useStyles = makeStyles({
 /** Persistent app sidebar. Item values are Route ids, so selection always mirrors the current screen. */
 const AppNavigation: React.FC<AppNavigationProps> = ({ route, onNavigate }) => {
   const styles = useStyles();
-  const category = route.startsWith('pazaak') ? 'pazaak' : route.startsWith('sabacc') ? 'sabacc' : '';
+  const category = route.startsWith('pazaak') ? 'pazaak' : route.startsWith('sabacc') ? 'sabacc' : route.startsWith('dejarik') ? 'dejarik' : '';
 
   return (
     <Nav
@@ -39,7 +39,7 @@ const AppNavigation: React.FC<AppNavigationProps> = ({ route, onNavigate }) => {
       aria-label="Games"
       selectedValue={route}
       selectedCategoryValue={category}
-      defaultOpenCategories={['pazaak', 'sabacc']}
+      defaultOpenCategories={['pazaak', 'sabacc', 'dejarik']}
       onNavItemSelect={(_, data) => {
         const value = String(data.value);
         if (isRoute(value)) onNavigate(value);
@@ -66,9 +66,13 @@ const AppNavigation: React.FC<AppNavigationProps> = ({ route, onNavigate }) => {
         </NavSubItemGroup>
       </NavCategory>
 
-      <NavItem icon={<Games24Regular />} value="dejarik" disabled>
-        Dejarik (coming soon)
-      </NavItem>
+      <NavCategory value="dejarik">
+        <NavCategoryItem icon={<Games24Regular />}>Dejarik</NavCategoryItem>
+        <NavSubItemGroup>
+          <NavSubItem value="dejarik">Play</NavSubItem>
+          <NavSubItem value="dejarik-rules">Rules</NavSubItem>
+        </NavSubItemGroup>
+      </NavCategory>
       <NavItem icon={<Games24Regular />} value="kessel" disabled>
         Kessel Sabacc (coming soon)
       </NavItem>
