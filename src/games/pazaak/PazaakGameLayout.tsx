@@ -17,15 +17,9 @@ import {
   DialogActions,
 } from '@fluentui/react-components';
 import { tableTheme } from '../../theme/appTheme';
-import {
-  ArrowRight24Regular,
-  Person24Regular,
-  Group24Regular,
-} from '@fluentui/react-icons';
+import { ArrowRight24Regular } from '@fluentui/react-icons';
 import { PazaakGame } from './gameLogic';
-import PazaakCardComponent from '../../components/PazaakCard';
 import SideDeckSelection from './SideDeckSelection';
-import DualCardSelection from '../../components/DualCardSelection';
 import { useMultiplayer } from '../../contexts/MultiplayerContext';
 import RoundHistory from '../../components/RoundHistory';
 import type { GameState } from './types';
@@ -37,12 +31,7 @@ import { rankFor } from '../../components/setup/ranks';
 import { BustIcon, VictoryIcon, VoidIcon } from '../../components/icons/GameIcons';
 import { sfx } from '../../audio/sfx';
 import { useNewEntries } from '../../audio/useNewEntries';
-import { BoardSlot, CardBack, FLUID_TYPE, GameCard, SetMarkers, TableSurface } from '../../components/svg';
-
-// Fluid card sizes: bounded by both viewport width and height so the table fits any screen
-const BOARD_CARD_W = 'clamp(52px, min(5.6vw, 9.2vh), 170px)';
-const HAND_CARD_W = 'clamp(60px, min(6.4vw, 11vh), 190px)';
-const OPP_HAND_CARD_W = 'clamp(40px, min(4vw, 7vh), 120px)';
+import { FLUID_TYPE, TableSurface } from '../../components/svg';
 
 // Inline style (not className): FluentProvider copies its className onto portal nodes
 const TABLE_THEME_STYLE: React.CSSProperties = { height: '100%', width: '100%', backgroundColor: 'transparent' };
@@ -1095,16 +1084,6 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
         const canStand = mState.gamePhase === 'playing' && isLocalTurn && !localPlayer.isStanding && mState.turnHasDrawn;
         const canUseSideCard = mState.gamePhase === 'playing' && isLocalTurn && !localPlayer.isStanding && mState.turnHasDrawn && !mState.turnUsedSideCard && localPlayer.dealtSideCards.some(c => !c.isUsed) && localPlayer.hand.length < 9;
         const canEndTurn = mState.gamePhase === 'playing' && isLocalTurn && !localPlayer.isStanding && mState.turnHasDrawn;
-        const mapVar = (card: { isMainDeck: boolean; variant?: string; value: number }): 'positive' | 'negative' | 'dual' | 'flip_2_4' | 'flip_3_6' | 'double' | 'tiebreaker' | 'variable' | undefined => {
-          if (card.isMainDeck) return undefined;
-          if (card.variant === 'side') return card.value > 0 ? 'positive' : 'negative';
-          if (!card.variant) return undefined;
-          type V = 'positive' | 'negative' | 'dual' | 'flip_2_4' | 'flip_3_6' | 'double' | 'tiebreaker' | 'variable';
-          const guard = (v: string): v is V => (
-            v === 'positive' || v === 'negative' || v === 'dual' || v === 'flip_2_4' || v === 'flip_3_6' || v === 'double' || v === 'tiebreaker' || v === 'variable'
-          );
-          return card.variant && guard(card.variant) ? card.variant : undefined;
-        };
         return (
           <FluentProvider theme={tableTheme} style={TABLE_THEME_STYLE}>
           <div className={`${styles.gameContainer} ${styles.tableContainer}`}>
@@ -1116,108 +1095,27 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
                 <Text size={200}>{multiplayer.state.connectedPlayers.length} player{multiplayer.state.connectedPlayers.length !== 1 ? 's' : ''}</Text>
               </div>
             </div>
-            <div className={styles.gameBoard}>
-              <div className={`${styles.playerArea} ${isLocalTurn ? styles.activePlayer : styles.inactivePlayer}`}>
-                {isLocalTurn && <Badge color="brand" className={styles.turnBadge}>Your Turn</Badge>}
-                <div className={styles.scoreDisplay}>
-                  <div className={styles.playerName}>
-                    <Person24Regular />
-                    <Title3>{localPlayer.name}</Title3>
-                  </div>
-                  <Badge appearance="filled" color={localPlayer.score === 20 ? 'success' : localPlayer.score > 20 ? 'danger' : 'brand'} size="extra-large" className={styles.scoreBadge}>{localPlayer.score}</Badge>
-                </div>
-                <div>
-                  <Text as="p" block className={styles.sectionLabel} style={{ marginBottom: tokens.spacingVerticalXS }}>Rounds Won</Text>
-                  <SetMarkers won={localPlayer.sets} />
-                </div>
-                <div className={styles.cardSequence}>
-                  {Array.from({ length: 9 }, (_, idx) => {
-                    const card = localPlayer.hand[idx];
-                    return (
-                      <div key={idx} className={styles.gridSlot}>
-                        {card ? <PazaakCardComponent value={card.value} isMainDeck={card.isMainDeck} variant={mapVar(card)} width={BOARD_CARD_W} onBoard /> : <BoardSlot index={idx + 1} width={BOARD_CARD_W} />}
-                      </div>
-                    );
-                  })}
-                </div>
-                <div>
-                  <Text as="p" block className={styles.sectionLabel} style={{ marginBottom: tokens.spacingVerticalS }}>Your Hand</Text>
-                  <div className={styles.playerHand}>
-                    {localPlayer.dealtSideCards.map((card, idx) => {
-                      if (card.variant === 'dual' || card.variant === 'tiebreaker' || card.variant === 'variable') {
-                        return (
-                          <DualCardSelection key={idx} card={card} onSelect={(cardId, modifier, magnitude) => multiplayer.sendGameAction({ type: 'useSideCard', cardId, modifier, magnitude })}>
-                            <PazaakCardComponent value={card.value} isMainDeck={false} variant={card.variant} disabled={!canUseSideCard || card.isUsed} isUsed={card.isUsed} width={HAND_CARD_W} />
-                          </DualCardSelection>
-                        );
-                      }
-                      return <PazaakCardComponent key={idx} value={card.value} isMainDeck={false} variant={card.variant} onClick={() => multiplayer.sendGameAction({ type: 'useSideCard', cardId: card.id })} disabled={!canUseSideCard || card.isUsed} isUsed={card.isUsed} width={HAND_CARD_W} />;
-                    })}
-                  </div>
-                </div>
-              </div>
-              <div className={styles.centerArea}>
-                <div className={styles.primaryActions}>
-                  {(multiplayer.state.gamePhase === 'playing') && (
-                    <div className={styles.hotkeyLegend}>
-                      <Text size={200} weight="semibold">Hotkeys: D=Draw • E=End Turn • S=Stand • 1-4=Side Card</Text>
-                    </div>
-                  )}
-                  <Button appearance="primary" onClick={() => multiplayer.sendGameAction({ type: 'drawCard' })} disabled={!canDrawCard} title={canDrawCard ? 'Draw one main deck card (D)' : 'You can only draw once per turn or after standing/busting'}>Draw (D)</Button>
-                  {!localPlayer.isStanding && <Button appearance="secondary" onClick={() => multiplayer.sendGameAction({ type: 'endTurn' })} disabled={!canEndTurn} title={canEndTurn ? 'End your turn without standing (E)' : 'Must draw before you can end turn'}>End Turn (E)</Button>}
-                  <Button appearance="secondary" onClick={() => multiplayer.sendGameAction({ type: 'stand' })} disabled={!canStand} title={canStand ? 'Stand with your current total (S)' : 'Draw first before you can stand'}>Stand (S)</Button>
-                </div>
-                <div className={styles.centerInfo}>
-                  <Text weight="semibold" size={400}>Round {mState.round}</Text>
-                  <Text size={300}>Main Deck: {mState.mainDeck.length} cards</Text>
-                  <Text size={300} weight="semibold">{mState.gamePhase === 'playing' ? `${players[mState.currentPlayerIndex].name}'s Turn` : 'Game Paused'}</Text>
-                  {localPlayer.score > 20 && <Text size={300} color="red">BUSTED ({localPlayer.score})</Text>}
-                  {opponentPlayer && opponentPlayer.score > 20 && <Text size={300} color="red">{opponentPlayer.name} BUSTED ({opponentPlayer.score})</Text>}
-                  {mState.roundResults.length > 0 && (
-                    <div className={styles.compactHistory}>
-                      <RoundHistory players={players} roundResults={mState.roundResults} isCompact={true} />
-                    </div>
-                  )}
-                </div>
-                <div className={styles.secondaryActions}>
-                  <Button appearance="outline" size="medium" onClick={() => multiplayer.leaveRoom()}>Leave</Button>
-                </div>
-              </div>
+            <div className={styles.terminalWrap}>
               {opponentPlayer && (
-                <div className={`${styles.opponentArea} ${!isLocalTurn ? styles.activePlayer : styles.inactivePlayer}`}>
-                  {!isLocalTurn && <Badge color="brand" className={styles.turnBadge}>Their Turn</Badge>}
-                  <div className={styles.scoreDisplay}>
-                    <div className={styles.playerName}>
-                      <Group24Regular />
-                      <Title3>{opponentPlayer.name}</Title3>
-                    </div>
-                    <Badge appearance="filled" color={opponentPlayer.score === 20 ? 'success' : opponentPlayer.score > 20 ? 'danger' : 'brand'} size="extra-large" className={styles.scoreBadge}>{opponentPlayer.score}</Badge>
-                  </div>
-                  <div>
-                    <Text as="p" block className={styles.sectionLabel} style={{ marginBottom: tokens.spacingVerticalXS }}>Rounds Won</Text>
-                    <SetMarkers won={opponentPlayer.sets} />
-                  </div>
-                  <div className={styles.cardSequence}>
-                    {Array.from({ length: 9 }, (_, idx) => {
-                      const card = opponentPlayer.hand[idx];
-                      return (
-                        <div key={idx} className={styles.gridSlot}>
-                          {card ? <PazaakCardComponent value={card.value} isMainDeck={card.isMainDeck} variant={mapVar(card)} width={BOARD_CARD_W} onBoard /> : <BoardSlot index={idx + 1} width={BOARD_CARD_W} />}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div>
-                    <Text size={300} weight="semibold" style={{ textAlign: 'center', marginBottom: tokens.spacingVerticalS }}>{opponentPlayer.name}'s Hand</Text>
-                    <div className={styles.opponentSideCards}>
-                      {opponentPlayer.dealtSideCards.map((card, idx) => (
-                        card.isUsed
-                          ? <PazaakCardComponent key={idx} value={card.value} isMainDeck={false} variant={card.variant} width={OPP_HAND_CARD_W} isUsed />
-                          : <GameCard key={idx} width={OPP_HAND_CARD_W} label="Hidden side card"><CardBack /></GameCard>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                <PazaakTerminal
+                  me={localPlayer}
+                  opponent={opponentPlayer}
+                  myTurn={isLocalTurn}
+                  playing={mState.gamePhase === 'playing'}
+                  round={mState.round}
+                  deckCount={mState.mainDeck.length}
+                  canDraw={Boolean(canDrawCard)}
+                  canEndTurn={Boolean(canEndTurn)}
+                  canStand={Boolean(canStand)}
+                  canUseSideCard={Boolean(canUseSideCard)}
+                  opponentThinking={!isLocalTurn && mState.gamePhase === 'playing'}
+                  onDraw={() => multiplayer.sendGameAction({ type: 'drawCard' })}
+                  onEndTurn={() => multiplayer.sendGameAction({ type: 'endTurn' })}
+                  onStand={() => multiplayer.sendGameAction({ type: 'stand' })}
+                  onUseSideCard={(cardId) => multiplayer.sendGameAction({ type: 'useSideCard', cardId })}
+                  onChooseSideCard={(cardId, modifier, magnitude) => multiplayer.sendGameAction({ type: 'useSideCard', cardId, modifier, magnitude })}
+                  aside={<ActionLog gameState={mState} />}
+                />
               )}
               {mState.gamePhase === 'roundEnd' && (
                 <div className={styles.gameOverOverlay}>
