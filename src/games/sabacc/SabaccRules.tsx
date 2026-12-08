@@ -4,6 +4,8 @@ import { Body1, Button, Table, TableBody, TableCell, TableHeader, TableHeaderCel
 interface SabaccRulesProps {
   onBack: () => void;
   onPlay: () => void;
+  /** Rendered inside the rules dialog: no page navigation buttons or page title */
+  embedded?: boolean;
 }
 
 const useStyles = makeStyles({
@@ -34,15 +36,17 @@ const LADDER: Array<[string, string]> = [
   ['Sabacc', 'Any other hand totalling zero'],
 ];
 
-const SabaccRules: React.FC<SabaccRulesProps> = ({ onBack, onPlay }) => {
+const SabaccRules: React.FC<SabaccRulesProps> = ({ onBack, onPlay, embedded = false }) => {
   const styles = useStyles();
   return (
     <div className={styles.page}>
-      <div className={styles.actions}>
-        <Button onClick={onBack}>Home</Button>
-        <Button appearance="primary" onClick={onPlay}>Play vs AI</Button>
-      </div>
-      <Title1>Corellian Spike Sabacc rules</Title1>
+      {!embedded && (
+        <div className={styles.actions}>
+          <Button onClick={onBack}>Home</Button>
+          <Button appearance="primary" onClick={onPlay}>Play vs AI</Button>
+        </div>
+      )}
+      {!embedded && <Title1>Corellian Spike Sabacc rules</Title1>}
       <Body1>
         Finish with the hand closest to zero. There is no single official rule set; this game follows the Outer Rim Sabacc League's
         structure with the hand ranking printed with the Galaxy's Edge deck.

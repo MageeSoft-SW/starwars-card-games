@@ -20,10 +20,10 @@ const useStyles = makeStyles({
     height: '100%',
     overflowY: 'auto',
     boxSizing: 'border-box',
-    padding: 'clamp(20px, 3vw, 96px) clamp(16px, 4vw, 120px)',
+    padding: 'clamp(20px, calc(3 * var(--vw)), 96px) clamp(16px, calc(4 * var(--vw)), 120px)',
     display: 'flex',
     flexDirection: 'column',
-    gap: 'clamp(20px, 2.4vw, 64px)',
+    gap: 'clamp(20px, calc(2.4 * var(--vw)), 64px)',
     maxWidth: '2200px',
     margin: '0 auto',
   },
@@ -37,14 +37,14 @@ const useStyles = makeStyles({
   title: {
     fontFamily: '"Orbitron", "Segoe UI", system-ui, sans-serif',
     fontWeight: 800,
-    fontSize: 'clamp(32px, 3.6vw, 104px)',
+    fontSize: 'clamp(32px, calc(3.6 * var(--vw)), 104px)',
     lineHeight: 1.05,
     margin: 0,
     color: '#eaf5ff',
     textShadow: '0 0 28px rgba(90, 180, 255, 0.45)',
   },
   lead: { fontSize: tokens.fontSizeBase500, color: tokens.colorNeutralForeground2, maxWidth: '70ch' },
-  head: { display: 'flex', flexDirection: 'column', gap: 'clamp(8px, 1vw, 24px)' },
+  head: { display: 'flex', flexDirection: 'column', gap: 'clamp(8px, calc(1 * var(--vw)), 24px)' },
   sectionTitle: {
     fontSize: tokens.fontSizeBase400,
     fontWeight: tokens.fontWeightSemibold,
@@ -52,11 +52,11 @@ const useStyles = makeStyles({
     textTransform: 'uppercase',
     color: tokens.colorNeutralForeground2,
   },
-  section: { display: 'flex', flexDirection: 'column', gap: 'clamp(10px, 1vw, 24px)' },
+  section: { display: 'flex', flexDirection: 'column', gap: 'clamp(10px, calc(1 * var(--vw)), 24px)' },
   ranks: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
-    gap: 'clamp(12px, 1.6vw, 40px)',
+    gap: 'clamp(12px, calc(1.6 * var(--vw)), 40px)',
   },
   rank: {
     position: 'relative',
@@ -64,8 +64,8 @@ const useStyles = makeStyles({
     flexDirection: 'column',
     alignItems: 'center',
     textAlign: 'center',
-    gap: 'clamp(8px, 0.8vw, 20px)',
-    padding: 'clamp(16px, 2vw, 48px) clamp(14px, 1.4vw, 36px)',
+    gap: 'clamp(8px, calc(0.8 * var(--vw)), 20px)',
+    padding: 'clamp(16px, calc(2 * var(--vw)), 48px) clamp(14px, calc(1.4 * var(--vw)), 36px)',
     borderRadius: tokens.borderRadiusXLarge,
     border: '1px solid rgba(127, 216, 255, 0.18)',
     backgroundColor: 'rgba(12, 22, 36, 0.62)',
@@ -80,14 +80,14 @@ const useStyles = makeStyles({
   rankName: {
     fontFamily: '"Orbitron", system-ui, sans-serif',
     fontWeight: 800,
-    fontSize: 'clamp(22px, 1.8vw, 52px)',
+    fontSize: 'clamp(22px, calc(1.8 * var(--vw)), 52px)',
     letterSpacing: '0.06em',
     textTransform: 'uppercase',
   },
   tagline: { fontSize: tokens.fontSizeBase400, fontWeight: tokens.fontWeightSemibold },
   desc: { fontSize: tokens.fontSizeBase300, color: tokens.colorNeutralForeground2, maxWidth: '40ch' },
   pips: { display: 'flex', gap: '8px' },
-  pip: { width: 'clamp(10px, 0.7vw, 18px)', height: 'clamp(10px, 0.7vw, 18px)', transform: 'rotate(45deg)', border: '2px solid currentColor' },
+  pip: { width: 'clamp(10px, calc(0.7 * var(--vw)), 18px)', height: 'clamp(10px, calc(0.7 * var(--vw)), 18px)', transform: 'rotate(45deg)', border: '2px solid currentColor' },
   footer: { display: 'flex', gap: tokens.spacingHorizontalM, flexWrap: 'wrap', alignItems: 'center' },
 });
 
@@ -150,7 +150,7 @@ export const RankPicker: React.FC<{ value: Difficulty; onChange: (d: Difficulty)
               backgroundColor: 'rgba(14, 28, 46, 0.85)',
             } : undefined}
           >
-            <RankEmblem difficulty={r.difficulty} color={r.color} active={active} size="clamp(84px, 7vw, 200px)" />
+            <RankEmblem difficulty={r.difficulty} color={r.color} active={active} size="clamp(84px, calc(7 * var(--vw)), 200px)" />
             <span className={styles.rankName} style={{ color: r.color }}>{r.title}</span>
             <span className={styles.pips} style={{ color: r.color }} aria-label={`${r.pips} of 3`}>
               {[1, 2, 3].map(i => <span key={i} className={styles.pip} style={{ backgroundColor: i <= r.pips ? r.color : 'transparent', opacity: i <= r.pips ? 1 : 0.35 }} />)}
@@ -165,10 +165,10 @@ export const RankPicker: React.FC<{ value: Difficulty; onChange: (d: Difficulty)
 };
 
 const usePillStyles = makeStyles({
-  row: { display: 'flex', gap: 'clamp(8px, 0.8vw, 20px)', flexWrap: 'wrap' },
+  row: { display: 'flex', gap: 'clamp(8px, calc(0.8 * var(--vw)), 20px)', flexWrap: 'wrap' },
   pill: {
-    minWidth: 'clamp(64px, 5vw, 150px)',
-    padding: 'clamp(10px, 0.9vw, 24px) clamp(14px, 1.2vw, 32px)',
+    minWidth: 'clamp(64px, calc(5 * var(--vw)), 150px)',
+    padding: 'clamp(10px, calc(0.9 * var(--vw)), 24px) clamp(14px, calc(1.2 * var(--vw)), 32px)',
     borderRadius: tokens.borderRadiusXLarge,
     border: '1px solid rgba(127, 216, 255, 0.22)',
     backgroundColor: 'rgba(12, 22, 36, 0.62)',

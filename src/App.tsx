@@ -6,6 +6,9 @@ import {
   BreadcrumbItem,
   Button,
   Menu,
+  MenuDivider,
+  MenuGroup,
+  MenuGroupHeader,
   MenuItemRadio,
   MenuList,
   MenuPopover,
@@ -27,6 +30,7 @@ import HomePage from './components/HomePage';
 import AudioMenu from './components/AudioMenu';
 import { useThemeMode } from './theme/useThemeMode';
 import type { ThemeMode } from './theme/themeContextValue';
+import { UI_SCALES, type UiScale } from './theme/uiScale';
 import PazaakGameLayout from './games/pazaak/PazaakGameLayout';
 import PazaakRules from './games/pazaak/PazaakRules';
 import SabaccGameLayout from './games/sabacc/SabaccGameLayout';
@@ -36,7 +40,9 @@ import AppNavigation from './components/AppNavigation';
 import { NotificationProvider } from './components/NotificationSystem';
 import { MultiplayerProvider, useMultiplayer } from './contexts/MultiplayerContext';
 import { SvgDefs } from './components/svg';
-import { ROUTES, type Route } from './navigation';
+import { ROUTES, isGameRoute, type GameRoute, type Route } from './navigation';
+import { ScreenActiveContext } from './screenActive';
+import RulesDialog from './components/RulesDialog';
 
 const SIDEBAR_KEY = 'swcg.sidebarOpen';
 
@@ -52,8 +58,8 @@ const useStyles = makeStyles({
   app: {
     display: 'flex',
     flexDirection: 'column',
-    height: '100vh',
-    width: '100vw',
+    height: 'calc(100 * var(--vh))',
+    width: 'calc(100 * var(--vw))',
     backgroundColor: tokens.colorNeutralBackground1,
   },
   header: {
@@ -108,10 +114,27 @@ const AppContent = () => {
   const [route, setRoute] = useState<Route>('home');
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(readSidebarPref);
   const multiplayer = useMultiplayer();
-  const { mode, setMode } = useThemeMode();
+  const { mode, setMode, uiScale, setUiScale, zoom } = useThemeMode();
 
-  const navigate = (next: Route) => setRoute(next);
+  // Game screens stay mounted once opened, so navigating away pauses a match instead of losing it
+  const [mountedGames, setMountedGames] = useState<GameRoute[]>([]);
+  const [sessionKeys, setSessionKeys] = useState<Record<GameRoute, number>>({ pazaak: 0, 'pazaak-multiplayer': 0, sabacc: 0 });
+  const [rulesFor, setRulesFor] = useState<'pazaak' | 'sabacc' | null>(null);
+
+  const navigate = (next: Route) => {
+    // Rules for the game you are playing open as an overlay instead of leaving the table
+    if (next === 'pazaak-rules' && (route === 'pazaak' || route === 'pazaak-multiplayer')) { setRulesFor('pazaak'); return; }
+    if (next === 'sabacc-rules' && route === 'sabacc') { setRulesFor('sabacc'); return; }
+    if (isGameRoute(next)) setMountedGames(g => (g.includes(next) ? g : [...g, next]));
+    setRoute(next);
+  };
   const goHome = () => setRoute('home');
+  /** Explicitly leave a game: discard its session and go home. */
+  const exitGame = (game: GameRoute) => {
+    setMountedGames(g => g.filter(r => r !== game));
+    setSessionKeys(k => ({ ...k, [game]: k[game] + 1 }));
+    setRoute('home');
+  };
 
   const toggleSidebar = () => {
     setSidebarOpen(open => {
@@ -120,27 +143,34 @@ const AppContent = () => {
     });
   };
 
-  const renderRoute = () => {
-    switch (route) {
+  const renderGame = (game: GameRoute) => {
+    switch (game) {
       case 'pazaak':
-        return <PazaakGameLayout onOpenMultiplayer={() => navigate('pazaak-multiplayer')} onOpenRules={() => navigate('pazaak-rules')} onExit={goHome} />;
+        return <PazaakGameLayout onOpenMultiplayer={() => navigate('pazaak-multiplayer')} onOpenRules={() => setRulesFor('pazaak')} onExit={() => exitGame('pazaak')} />;
       case 'pazaak-multiplayer':
         return multiplayer.state.gamePhase === 'playing'
-          ? <PazaakGameLayout initialMode="multiplayer" onOpenMultiplayer={() => navigate('pazaak-multiplayer')} onExit={goHome} />
+          ? <PazaakGameLayout initialMode="multiplayer" onOpenMultiplayer={() => navigate('pazaak-multiplayer')} onOpenRules={() => setRulesFor('pazaak')} onExit={() => exitGame('pazaak-multiplayer')} />
           : <MultiplayerSetup onGameStart={() => { /* screen switches when the multiplayer phase becomes 'playing' */ }} />;
+      case 'sabacc':
+        return <SabaccGameLayout onExit={() => exitGame('sabacc')} onOpenRules={() => setRulesFor('sabacc')} />;
+    }
+  };
+
+  const renderPage = () => {
+    switch (route) {
       case 'pazaak-rules':
         return <PazaakRules onBack={goHome} onPlayAI={() => navigate('pazaak')} onPlayPvP={() => navigate('pazaak-multiplayer')} />;
-      case 'sabacc':
-        return <SabaccGameLayout onExit={goHome} onOpenRules={() => navigate('sabacc-rules')} />;
       case 'sabacc-rules':
         return <SabaccRules onBack={goHome} onPlay={() => navigate('sabacc')} />;
-      default:
+      case 'home':
         return <HomePage onNavigate={navigate} />;
+      default:
+        return null;
     }
   };
 
   const info = ROUTES[route];
-  const isGameScreen = route === 'pazaak' || route === 'pazaak-multiplayer' || route === 'sabacc';
+  const isGameScreen = isGameRoute(route);
 
   return (
     <div className={styles.app}>
@@ -172,19 +202,37 @@ const AppContent = () => {
         <div className={styles.headerRight}>
           <AudioMenu />
           <Menu
-            checkedValues={{ theme: [mode] }}
-            onCheckedValueChange={(_, data) => setMode(data.checkedItems[0] as ThemeMode)}
+            checkedValues={{ theme: [mode], scale: [String(uiScale)] }}
+            onCheckedValueChange={(_, data) => {
+              if (data.name === 'theme') setMode(data.checkedItems[0] as ThemeMode);
+              if (data.name === 'scale') {
+                const v = data.checkedItems[0];
+                setUiScale(v === 'auto' ? 'auto' : (Number(v) as UiScale));
+              }
+            }}
           >
             <MenuTrigger disableButtonEnhancement>
-              <Tooltip content="Theme" relationship="label">
-                <Button appearance="subtle" icon={<DarkTheme24Regular />} />
+              <Tooltip content="Display" relationship="label">
+                <Button appearance="subtle" icon={<DarkTheme24Regular />} aria-label="Display settings" />
               </Tooltip>
             </MenuTrigger>
             <MenuPopover>
               <MenuList>
-                <MenuItemRadio name="theme" value="system" icon={<Desktop20Regular />}>System</MenuItemRadio>
-                <MenuItemRadio name="theme" value="light" icon={<WeatherSunny20Regular />}>Light</MenuItemRadio>
-                <MenuItemRadio name="theme" value="dark" icon={<WeatherMoon20Regular />}>Dark</MenuItemRadio>
+                <MenuGroup>
+                  <MenuGroupHeader>Theme</MenuGroupHeader>
+                  <MenuItemRadio name="theme" value="system" icon={<Desktop20Regular />}>System</MenuItemRadio>
+                  <MenuItemRadio name="theme" value="light" icon={<WeatherSunny20Regular />}>Light</MenuItemRadio>
+                  <MenuItemRadio name="theme" value="dark" icon={<WeatherMoon20Regular />}>Dark</MenuItemRadio>
+                </MenuGroup>
+                <MenuDivider />
+                <MenuGroup>
+                  <MenuGroupHeader>Interface size</MenuGroupHeader>
+                  {UI_SCALES.map(sc => (
+                    <MenuItemRadio key={String(sc)} name="scale" value={String(sc)}>
+                      {sc === 'auto' ? `Auto (${Math.round(zoom * 100)}%)` : `${Math.round(sc * 100)}%`}
+                    </MenuItemRadio>
+                  ))}
+                </MenuGroup>
               </MenuList>
             </MenuPopover>
           </Menu>
@@ -194,8 +242,23 @@ const AppContent = () => {
       <div className={styles.body}>
         {sidebarOpen && <AppNavigation route={route} onNavigate={navigate} />}
         <main className={isGameScreen ? styles.gameContent : styles.content}>
-          {renderRoute()}
+          {mountedGames.map(game => (
+            <div key={`${game}-${sessionKeys[game]}`} style={{ display: route === game ? 'block' : 'none', height: '100%' }}>
+              <ScreenActiveContext.Provider value={route === game}>
+                {renderGame(game)}
+              </ScreenActiveContext.Provider>
+            </div>
+          ))}
+          {!isGameScreen && renderPage()}
         </main>
+        <RulesDialog
+          open={rulesFor !== null}
+          title={rulesFor === 'sabacc' ? 'Corellian Spike Sabacc rules' : 'Pazaak rules'}
+          onClose={() => setRulesFor(null)}
+        >
+          {rulesFor === 'pazaak' && <PazaakRules embedded onBack={() => setRulesFor(null)} onPlayAI={() => setRulesFor(null)} onPlayPvP={() => setRulesFor(null)} />}
+          {rulesFor === 'sabacc' && <SabaccRules embedded onBack={() => setRulesFor(null)} onPlay={() => setRulesFor(null)} />}
+        </RulesDialog>
       </div>
     </div>
   );

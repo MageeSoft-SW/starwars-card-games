@@ -31,6 +31,7 @@ import { rankFor } from '../../components/setup/ranks';
 import { BustIcon, VictoryIcon, VoidIcon } from '../../components/icons/GameIcons';
 import { sfx } from '../../audio/sfx';
 import { useNewEntries } from '../../audio/useNewEntries';
+import { useScreenActive } from '../../screenActive';
 import { FLUID_TYPE, TableSurface } from '../../components/svg';
 
 // Inline style (not className): FluentProvider copies its className onto portal nodes
@@ -71,10 +72,10 @@ const useStyles = makeStyles({
   gameBoard: {
     flex: 1,
     display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1fr) minmax(240px, 19vw) minmax(0, 1fr)',
+    gridTemplateColumns: 'minmax(0, 1fr) minmax(240px, calc(19 * var(--vw))) minmax(0, 1fr)',
     gridTemplateRows: 'minmax(0, 1fr)',
-    gap: 'clamp(8px, 1vw, 28px)',
-    padding: 'clamp(8px, 1vw, 28px)',
+    gap: 'clamp(8px, calc(1 * var(--vw)), 28px)',
+    padding: 'clamp(8px, calc(1 * var(--vw)), 28px)',
     height: '100%',
     boxSizing: 'border-box',
     position: 'relative',
@@ -91,12 +92,12 @@ const useStyles = makeStyles({
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'safe center',
-    gap: 'clamp(10px, 1.6vh, 36px)',
+    gap: 'clamp(10px, calc(1.6 * var(--vh)), 36px)',
     backgroundColor: 'rgba(12, 22, 36, 0.62)',
     backdropFilter: 'blur(6px)',
     border: '1px solid rgba(127, 216, 255, 0.22)',
     borderRadius: tokens.borderRadiusXLarge,
-    padding: 'clamp(12px, 1.4vw, 36px)',
+    padding: 'clamp(12px, calc(1.4 * var(--vw)), 36px)',
     overflowY: 'auto',
   // Ensure absolutely positioned badges (turn / status) anchor correctly even when not active
   position: 'relative',
@@ -108,7 +109,7 @@ const useStyles = makeStyles({
     flexDirection: 'column',
     justifyContent: 'safe center',
     alignItems: 'center',
-    gap: 'clamp(10px, 1.4vh, 28px)',
+    gap: 'clamp(10px, calc(1.4 * var(--vh)), 28px)',
     backgroundColor: 'rgba(12, 22, 36, 0.5)',
     backdropFilter: 'blur(6px)',
     border: '1px solid rgba(127, 216, 255, 0.18)',
@@ -124,7 +125,7 @@ const useStyles = makeStyles({
     gap: tokens.spacingVerticalXS,
     justifyContent: 'flex-start',
     width: '100%',
-    maxWidth: 'clamp(180px, 13vw, 400px)',
+    maxWidth: 'clamp(180px, calc(13 * var(--vw)), 400px)',
   },
   secondaryActions: {
     display: 'flex',
@@ -140,12 +141,12 @@ const useStyles = makeStyles({
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'safe center',
-    gap: 'clamp(10px, 1.6vh, 36px)',
+    gap: 'clamp(10px, calc(1.6 * var(--vh)), 36px)',
     backgroundColor: 'rgba(12, 22, 36, 0.62)',
     backdropFilter: 'blur(6px)',
     border: '1px solid rgba(127, 216, 255, 0.22)',
     borderRadius: tokens.borderRadiusXLarge,
-    padding: 'clamp(12px, 1.4vw, 36px)',
+    padding: 'clamp(12px, calc(1.4 * var(--vw)), 36px)',
     overflowY: 'auto',
   position: 'relative',
   },
@@ -180,8 +181,8 @@ const useStyles = makeStyles({
     display: 'grid',
     gridTemplateColumns: 'repeat(3, auto)',
     gridTemplateRows: 'repeat(3, auto)',
-    gap: 'clamp(4px, 0.6vw, 16px)',
-    padding: 'clamp(6px, 0.8vw, 20px)',
+    gap: 'clamp(4px, calc(0.6 * var(--vw)), 16px)',
+    padding: 'clamp(6px, calc(0.8 * var(--vw)), 20px)',
     backgroundColor: 'rgba(3, 8, 14, 0.45)',
     borderRadius: tokens.borderRadiusXLarge,
     border: '1px solid rgba(127, 216, 255, 0.15)',
@@ -191,7 +192,7 @@ const useStyles = makeStyles({
   },
   playerHand: {
     display: 'flex',
-    gap: 'clamp(6px, 0.8vw, 20px)',
+    gap: 'clamp(6px, calc(0.8 * var(--vw)), 20px)',
     justifyContent: 'center',
     marginTop: tokens.spacingVerticalXS,
   },
@@ -274,7 +275,7 @@ const useStyles = makeStyles({
   },
   opponentSideCards: {
     display: 'flex',
-    gap: 'clamp(4px, 0.6vw, 16px)',
+    gap: 'clamp(4px, calc(0.6 * var(--vw)), 16px)',
     marginTop: tokens.spacingVerticalXS,
     justifyContent: 'center',
   },
@@ -347,20 +348,20 @@ const useStyles = makeStyles({
     minHeight: 0,
   },
   setupCta: {
-    minHeight: 'clamp(44px, 3vw, 80px)',
-    paddingInline: 'clamp(20px, 1.8vw, 48px)',
+    minHeight: 'clamp(44px, calc(3 * var(--vw)), 80px)',
+    paddingInline: 'clamp(20px, calc(1.8 * var(--vw)), 48px)',
     fontSize: tokens.fontSizeBase500,
   },
   actionButton: {
     width: '100%',
-    minHeight: 'clamp(36px, 2.6vw, 72px)',
-    fontSize: 'clamp(14px, 0.95vw, 26px)',
+    minHeight: 'clamp(36px, calc(2.6 * var(--vw)), 72px)',
+    fontSize: 'clamp(14px, calc(0.95 * var(--vw)), 26px)',
     fontWeight: tokens.fontWeightSemibold,
   },
   bigScore: {
     fontFamily: '"Orbitron", system-ui, sans-serif',
     fontWeight: 800,
-    fontSize: 'clamp(28px, 2.6vw, 72px)',
+    fontSize: 'clamp(28px, calc(2.6 * var(--vw)), 72px)',
     lineHeight: 1,
     minWidth: '2ch',
     textAlign: 'center',
@@ -382,11 +383,11 @@ const useStyles = makeStyles({
     textShadow: '0 0 14px rgba(255, 98, 98, 0.9)',
   },
   seatName: {
-    fontSize: 'clamp(18px, 1.4vw, 38px)',
+    fontSize: 'clamp(18px, calc(1.4 * var(--vw)), 38px)',
     fontWeight: tokens.fontWeightSemibold,
   },
   sectionLabel: {
-    fontSize: 'clamp(13px, 0.85vw, 22px)',
+    fontSize: 'clamp(13px, calc(0.85 * var(--vw)), 22px)',
     fontWeight: tokens.fontWeightSemibold,
     color: tokens.colorNeutralForeground2,
     textAlign: 'center',
@@ -422,7 +423,7 @@ const useStyles = makeStyles({
     borderRadius: tokens.borderRadiusMedium,
     border: `1px solid ${tokens.colorNeutralStroke2}`,
     width: '100%',
-    maxWidth: 'clamp(240px, 16vw, 480px)',
+    maxWidth: 'clamp(240px, calc(16 * var(--vw)), 480px)',
     boxSizing: 'border-box',
   },
   compactHistory: {
@@ -453,9 +454,9 @@ const useStyles = makeStyles({
     backdropFilter: 'blur(3px)',
   },
   gameOverCard: {
-    padding: 'clamp(20px, 2vw, 48px)',
+    padding: 'clamp(20px, calc(2 * var(--vw)), 48px)',
     textAlign: 'center',
-    minWidth: 'clamp(300px, 24vw, 640px)',
+    minWidth: 'clamp(300px, calc(24 * var(--vw)), 640px)',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
@@ -571,6 +572,8 @@ interface PazaakGameLayoutProps {
 const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'singleplayer', onExit, onOpenRules }) => {
   const styles = useStyles();
   const multiplayer = useMultiplayer();
+  // False while this game is paused in the background (player navigated elsewhere)
+  const screenActive = useScreenActive();
   const [game, setGame] = useState<PazaakGame | null>(null);
   const [localGameState, setGameState] = useState<GameState | null>(null);
   const [gameMode, setGameMode] = useState<'menu' | 'vsAI' | 'multiplayer'>(
@@ -594,6 +597,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
     : gameState?.players.find(p => p.id !== 'ai-player')?.id;
 
   useNewEntries(gameState?.actionHistory, e => `${e.ts}|${e.playerId}|${e.action}|${e.detail ?? ''}|${e.scoreAfter ?? ''}`, e => {
+    if (!screenActive) return;
     switch (e.action) {
       case 'draw': sfx.cardDraw(); break;
       case 'side':
@@ -609,6 +613,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
   });
 
   useNewEntries(gameState?.roundResults, r => `${r.roundNumber}|${JSON.stringify(r.playerScores)}|${r.winnerId ?? 'void'}`, r => {
+    if (!screenActive) return;
     if (r.isVoid) sfx.voided();
     else if (r.winnerId === localPlayerId) sfx.win();
     else sfx.lose();
@@ -617,15 +622,15 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
   const prevTurnRef = React.useRef<string | undefined>(undefined);
   const currentTurnId = gameState?.gamePhase === 'playing' ? gameState.players[gameState.currentPlayerIndex]?.id : undefined;
   useEffect(() => {
-    if (currentTurnId && currentTurnId === localPlayerId && prevTurnRef.current && prevTurnRef.current !== localPlayerId) {
+    if (screenActive && currentTurnId && currentTurnId === localPlayerId && prevTurnRef.current && prevTurnRef.current !== localPlayerId) {
       sfx.yourTurn();
     }
     prevTurnRef.current = currentTurnId;
-  }, [currentTurnId, localPlayerId]);
+  }, [currentTurnId, localPlayerId, screenActive]);
 
   // Auto-process AI turns when it's the AI's turn
   useEffect(() => {
-    if (!game || !gameState) return;
+    if (!game || !gameState || !screenActive) return;
 
     if (game.isAITurn() && gameState.gamePhase === 'playing') {
       const timeoutId = setTimeout(() => {
@@ -635,7 +640,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
 
       return () => clearTimeout(timeoutId);
     }
-  }, [game, gameState]);
+  }, [game, gameState, screenActive]);
 
 
   const handleStartVsAI = useCallback(() => {
@@ -800,6 +805,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
   // Keyboard hotkeys: D draw, E end turn, S stand, 1-4 use side deck card (simple variants only)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!screenActive) return;
       // Avoid when focusing inputs / dialogs
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.getAttribute('contenteditable') === 'true')) return;
@@ -890,7 +896,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [game, gameState, gameMode, multiplayer, multiplayer.state.gameState, multiplayer.state.gamePhase, multiplayer.state.connectedPlayers, multiplayer.state.playerName, handleDrawCard, handleEndTurn, handleStand, handleUseSideCard]);
+  }, [game, gameState, gameMode, multiplayer, multiplayer.state.gameState, multiplayer.state.gamePhase, multiplayer.state.connectedPlayers, multiplayer.state.playerName, handleDrawCard, handleEndTurn, handleStand, handleUseSideCard, screenActive]);
 
   // Show initial singleplayer menu; allow multiplayer path even before a local game instance exists
   if (gameMode === 'menu' || (gameMode !== 'multiplayer' && !game)) {
@@ -1314,7 +1320,10 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
                 {gameState.roundResults.length > 0 && (
                   <RoundHistory players={gameState.players} roundResults={gameState.roundResults} isCompact={true} />
                 )}
-                <Button appearance="subtle" size="small" onClick={() => game && setGameState(game.forfeit(humanPlayer.id))}>Forfeit match</Button>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {onOpenRules && <Button size="small" onClick={onOpenRules}>Rules</Button>}
+                  <Button appearance="subtle" size="small" onClick={() => game && setGameState(game.forfeit(humanPlayer.id))}>Forfeit match</Button>
+                </div>
               </>
             )}
           />

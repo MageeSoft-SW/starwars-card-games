@@ -12,17 +12,17 @@
   position: relative;
   height: 100%;
   box-sizing: border-box;
-  padding: clamp(8px, 1.2vw, 32px);
+  padding: clamp(8px, calc(1.2 * var(--vw)), 32px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(8px, 1vw, 24px);
+  gap: clamp(8px, calc(1 * var(--vw)), 24px);
   align-items: center;
   justify-items: center;
   overflow: hidden;
 }
 
 .pz-stage--with-log {
-  grid-template-columns: minmax(0, 1fr) clamp(260px, 18vw, 440px);
+  grid-template-columns: minmax(0, 1fr) clamp(260px, calc(18 * var(--vw)), 440px);
 }
 
 @container (max-width: 1100px) {
@@ -38,7 +38,7 @@
   --cyan: #7fd8ff;
   container-type: inline-size;
   position: relative;
-  width: min(100%, calc((100cqh - 2 * clamp(8px, 1.2vw, 32px)) * 1.6));
+  width: min(100%, calc((100cqh - 2 * clamp(8px, calc(1.2 * var(--vw)), 32px)) * 1.6));
   aspect-ratio: 16 / 10;
   max-height: 100%;
   box-sizing: border-box;
@@ -407,7 +407,7 @@
   flex-direction: column;
   gap: 8px;
   overflow: hidden;
-  padding: clamp(10px, 0.8vw, 20px);
+  padding: clamp(10px, calc(0.8 * var(--vw)), 20px);
   border-radius: 14px;
   background: rgba(12, 22, 36, 0.62);
   border: 1px solid rgba(127, 216, 255, 0.18);

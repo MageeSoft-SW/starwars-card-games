@@ -16,7 +16,7 @@ export interface PazaakCardProps {
   /** The card sits on a board with a resolved, signed value (e.g. a dual card played as -3). */
   onBoard?: boolean;
   selected?: boolean;
-  /** Fluid width (CSS length) overriding `size`, e.g. 'clamp(72px, 6vw, 150px)' */
+  /** Fluid width (CSS length) overriding `size`, e.g. 'clamp(72px, calc(6 * var(--vw)), 150px)' */
   width?: number | string;
 }
 

@@ -27,8 +27,8 @@ const DECK_SIZE = 10;
 const MAX_DUAL_CARDS = 2;
 
 /** Card widths scale with the viewport so the builder reads well from laptops to 4K. */
-const COLLECTION_CARD_W = 'clamp(64px, 5.4vw, 150px)';
-const DECK_CARD_W = 'clamp(56px, 6.2vw, 170px)';
+const COLLECTION_CARD_W = 'clamp(64px, calc(5.4 * var(--vw)), 150px)';
+const DECK_CARD_W = 'clamp(56px, calc(6.2 * var(--vw)), 170px)';
 
 const useStyles = makeStyles({
   root: {
@@ -49,8 +49,8 @@ const useStyles = makeStyles({
     maxWidth: '2400px',
     margin: '0 auto',
     boxSizing: 'border-box',
-    padding: 'clamp(12px, 1.4vw, 32px)',
-    gap: 'clamp(10px, 1.2vw, 28px)',
+    padding: 'clamp(12px, calc(1.4 * var(--vw)), 32px)',
+    gap: 'clamp(10px, calc(1.2 * var(--vw)), 28px)',
   },
   header: {
     display: 'flex',
@@ -60,14 +60,14 @@ const useStyles = makeStyles({
     flexWrap: 'wrap',
   },
   title: {
-    fontSize: 'clamp(22px, 1.8vw, 44px)',
+    fontSize: 'clamp(22px, calc(1.8 * var(--vw)), 44px)',
     lineHeight: 1.15,
   },
   subtitle: {
     display: 'block',
     marginTop: tokens.spacingVerticalXS,
     color: tokens.colorNeutralForeground2,
-    fontSize: 'clamp(13px, 0.85vw, 20px)',
+    fontSize: 'clamp(13px, calc(0.85 * var(--vw)), 20px)',
     maxWidth: '70ch',
   },
   collection: {
@@ -76,7 +76,7 @@ const useStyles = makeStyles({
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 640px), 1fr))',
     alignContent: 'start',
-    gap: 'clamp(10px, 1vw, 24px)',
+    gap: 'clamp(10px, calc(1 * var(--vw)), 24px)',
     paddingRight: tokens.spacingHorizontalXS,
   },
   group: {
@@ -84,10 +84,10 @@ const useStyles = makeStyles({
     backdropFilter: 'blur(6px)',
     border: '1px solid rgba(127, 216, 255, 0.18)',
     borderRadius: tokens.borderRadiusXLarge,
-    padding: 'clamp(10px, 1vw, 24px)',
+    padding: 'clamp(10px, calc(1 * var(--vw)), 24px)',
     display: 'flex',
     flexDirection: 'column',
-    gap: 'clamp(8px, 0.8vw, 18px)',
+    gap: 'clamp(8px, calc(0.8 * var(--vw)), 18px)',
   },
   groupHeader: {
     display: 'flex',
@@ -96,12 +96,12 @@ const useStyles = makeStyles({
     flexWrap: 'wrap',
   },
   groupTitle: {
-    fontSize: 'clamp(15px, 1vw, 24px)',
+    fontSize: 'clamp(15px, calc(1 * var(--vw)), 24px)',
     fontWeight: tokens.fontWeightSemibold,
   },
   groupHint: {
     color: tokens.colorNeutralForeground3,
-    fontSize: 'clamp(12px, 0.75vw, 18px)',
+    fontSize: 'clamp(12px, calc(0.75 * var(--vw)), 18px)',
   },
   accent: {
     width: '10px',
@@ -113,7 +113,7 @@ const useStyles = makeStyles({
   tiles: {
     display: 'flex',
     flexWrap: 'wrap',
-    gap: 'clamp(8px, 0.9vw, 22px)',
+    gap: 'clamp(8px, calc(0.9 * var(--vw)), 22px)',
   },
   tile: {
     display: 'flex',
@@ -126,8 +126,8 @@ const useStyles = makeStyles({
     gap: '4px',
   },
   copyPip: {
-    width: 'clamp(8px, 0.5vw, 14px)',
-    height: 'clamp(8px, 0.5vw, 14px)',
+    width: 'clamp(8px, calc(0.5 * var(--vw)), 14px)',
+    height: 'clamp(8px, calc(0.5 * var(--vw)), 14px)',
     borderRadius: '50%',
     border: '1px solid rgba(207, 232, 255, 0.6)',
   },
@@ -141,18 +141,18 @@ const useStyles = makeStyles({
     backdropFilter: 'blur(8px)',
     border: '1px solid rgba(127, 216, 255, 0.3)',
     borderRadius: tokens.borderRadiusXLarge,
-    padding: 'clamp(10px, 1vw, 24px)',
+    padding: 'clamp(10px, calc(1 * var(--vw)), 24px)',
     display: 'grid',
     gridTemplateColumns: '1fr auto',
     alignItems: 'center',
-    gap: 'clamp(12px, 1.4vw, 32px)',
+    gap: 'clamp(12px, calc(1.4 * var(--vw)), 32px)',
     '@media (max-width: 900px)': {
       gridTemplateColumns: '1fr',
     },
   },
   dockSlots: {
     display: 'flex',
-    gap: 'clamp(6px, 0.7vw, 16px)',
+    gap: 'clamp(6px, calc(0.7 * var(--vw)), 16px)',
     overflowX: 'auto',
     paddingBottom: '4px',
     paddingTop: '8px',
@@ -170,17 +170,17 @@ const useStyles = makeStyles({
     color: 'rgba(127, 164, 200, 0.55)',
     fontFamily: '"Orbitron", system-ui, sans-serif',
     fontWeight: 700,
-    fontSize: 'clamp(14px, 1.2vw, 30px)',
+    fontSize: 'clamp(14px, calc(1.2 * var(--vw)), 30px)',
   },
   dockSide: {
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalS,
-    minWidth: 'clamp(220px, 16vw, 380px)',
+    minWidth: 'clamp(220px, calc(16 * var(--vw)), 380px)',
   },
   count: {
     fontFamily: '"Orbitron", system-ui, sans-serif',
-    fontSize: 'clamp(22px, 1.8vw, 44px)',
+    fontSize: 'clamp(22px, calc(1.8 * var(--vw)), 44px)',
     fontWeight: 800,
     lineHeight: 1,
   },
@@ -190,8 +190,8 @@ const useStyles = makeStyles({
     flexWrap: 'wrap',
   },
   confirm: {
-    minHeight: 'clamp(40px, 2.6vw, 60px)',
-    fontSize: 'clamp(15px, 0.95vw, 22px)',
+    minHeight: 'clamp(40px, calc(2.6 * var(--vw)), 60px)',
+    fontSize: 'clamp(15px, calc(0.95 * var(--vw)), 22px)',
   },
 });
 

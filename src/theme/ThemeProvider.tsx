@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { FluentProvider } from '@fluentui/react-components';
 import { darkTheme, lightTheme } from './appTheme';
 import { ThemeModeContext, type ThemeMode } from './themeContextValue';
+import { applyZoom, readUiScale, resolveZoom, saveUiScale, type UiScale } from './uiScale';
 
 const STORAGE_KEY = 'swcg.theme';
 
@@ -31,6 +32,19 @@ export const AppThemeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const resolved: 'light' | 'dark' = mode === 'system' ? (systemDark ? 'dark' : 'light') : mode;
 
+  const [uiScale, setUiScaleState] = useState<UiScale>(readUiScale);
+  const [zoom, setZoom] = useState<number>(() => resolveZoom(readUiScale()));
+
+  // Recompute the automatic zoom when the window changes size
+  useEffect(() => {
+    const update = () => setZoom(resolveZoom(uiScale));
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [uiScale]);
+
+  useEffect(() => { applyZoom(zoom); }, [zoom]);
+
   useEffect(() => {
     const theme = resolved === 'dark' ? darkTheme : lightTheme;
     document.documentElement.style.colorScheme = resolved;
@@ -44,7 +58,13 @@ export const AppThemeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setModeState(next);
       try { localStorage.setItem(STORAGE_KEY, next); } catch { /* ignore */ }
     },
-  }), [mode, resolved]);
+    uiScale,
+    zoom,
+    setUiScale: (next: UiScale) => {
+      setUiScaleState(next);
+      saveUiScale(next);
+    },
+  }), [mode, resolved, uiScale, zoom]);
 
   return (
     <ThemeModeContext.Provider value={value}>

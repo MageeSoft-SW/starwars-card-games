@@ -28,8 +28,8 @@ const useStyles = makeStyles({
   lobbyContainer: {
     display: 'flex',
     flexDirection: 'column',
-    height: '100vh',
-    width: '100vw',
+    height: 'calc(100 * var(--vh))',
+    width: 'calc(100 * var(--vw))',
     backgroundColor: tokens.colorNeutralBackground1,
     padding: tokens.spacingVerticalL,
     overflow: 'auto',

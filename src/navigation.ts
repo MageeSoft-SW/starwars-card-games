@@ -19,3 +19,6 @@ export const ROUTES: Record<Route, { game?: string; label: string }> = {
 };
 
 export const isRoute = (value: string): value is Route => value in ROUTES;
+
+export type GameRoute = 'pazaak' | 'pazaak-multiplayer' | 'sabacc';
+export const isGameRoute = (r: Route): r is GameRoute => r === 'pazaak' || r === 'pazaak-multiplayer' || r === 'sabacc';

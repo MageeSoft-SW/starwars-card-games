@@ -5,6 +5,8 @@ interface PazaakRulesProps {
   onBack: () => void;
   onPlayAI: () => void;
   onPlayPvP: () => void;
+  /** Rendered inside the rules dialog: no page navigation buttons or page title */
+  embedded?: boolean;
 }
 
 // Same reading column and type scale as the Sabacc rules page
@@ -12,7 +14,7 @@ const useStyles = makeStyles({
   page: {
     maxWidth: '1100px',
     margin: '0 auto',
-    padding: 'clamp(16px, 2vw, 48px)',
+    padding: 'clamp(16px, calc(2 * var(--vw)), 48px)',
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalL,
@@ -32,16 +34,18 @@ const SIDE_CARDS: Array<[string, string]> = [
   ['Tiebreaker (±1)', 'Counts as ±1, and wins the round if the totals end up tied.'],
 ];
 
-const PazaakRules: React.FC<PazaakRulesProps> = ({ onBack, onPlayAI, onPlayPvP }) => {
+const PazaakRules: React.FC<PazaakRulesProps> = ({ onBack, onPlayAI, onPlayPvP, embedded = false }) => {
   const styles = useStyles();
   return (
     <div className={styles.page}>
-      <div className={styles.actions}>
-        <Button onClick={onBack}>Home</Button>
-        <Button appearance="primary" onClick={onPlayAI}>Play vs AI</Button>
-        <Button onClick={onPlayPvP}>Multiplayer</Button>
-      </div>
-      <Title1>Pazaak rules</Title1>
+      {!embedded && (
+        <div className={styles.actions}>
+          <Button onClick={onBack}>Home</Button>
+          <Button appearance="primary" onClick={onPlayAI}>Play vs AI</Button>
+          <Button onClick={onPlayPvP}>Multiplayer</Button>
+        </div>
+      )}
+      {!embedded && <Title1>Pazaak rules</Title1>}
       <Body1>Finish each round with a total closer to 20 than your opponent without going over. The first player to win 3 rounds wins the match.</Body1>
 
       <section className={styles.section}>

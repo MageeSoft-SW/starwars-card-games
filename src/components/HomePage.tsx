@@ -19,17 +19,17 @@ const useStyles = makeStyles({
   hero: {
     position: 'relative',
     overflow: 'hidden',
-    padding: 'clamp(28px, 5vw, 140px) clamp(16px, 4vw, 120px)',
+    padding: 'clamp(28px, calc(5 * var(--vw)), 140px) clamp(16px, calc(4 * var(--vw)), 120px)',
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 1fr)',
     alignItems: 'center',
-    gap: 'clamp(24px, 4vw, 120px)',
+    gap: 'clamp(24px, calc(4 * var(--vw)), 120px)',
     '@media (max-width: 900px)': { gridTemplateColumns: '1fr' },
   },
   heroLight: {
     backgroundImage: `radial-gradient(circle at 75% 40%, ${tokens.colorBrandBackground2} 0%, transparent 55%), linear-gradient(180deg, ${tokens.colorNeutralBackground2} 0%, ${tokens.colorNeutralBackground1} 100%)`,
   },
-  heroText: { position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: 'clamp(12px, 1.4vw, 36px)', maxWidth: 'min(100%, 70ch)' },
+  heroText: { position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: 'clamp(12px, calc(1.4 * var(--vw)), 36px)', maxWidth: 'min(100%, 70ch)' },
   eyebrow: {
     color: tokens.colorBrandForeground1,
     fontWeight: tokens.fontWeightSemibold,
@@ -40,7 +40,7 @@ const useStyles = makeStyles({
   title: {
     fontFamily: '"Orbitron", "Segoe UI", system-ui, sans-serif',
     fontWeight: 800,
-    fontSize: 'clamp(34px, 3.6vw, 104px)',
+    fontSize: 'clamp(34px, calc(3.6 * var(--vw)), 104px)',
     lineHeight: 1.02,
     margin: 0,
     letterSpacing: '-0.01em',
@@ -48,15 +48,15 @@ const useStyles = makeStyles({
   titleDark: { color: '#eaf5ff', textShadow: '0 0 28px rgba(90, 180, 255, 0.45)' },
   lead: { fontSize: tokens.fontSizeBase500, lineHeight: 1.5, color: tokens.colorNeutralForeground2 },
   ctas: { display: 'flex', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
-  cta: { minHeight: 'clamp(40px, 2.8vw, 72px)', paddingInline: 'clamp(16px, 1.4vw, 36px)', fontSize: tokens.fontSizeBase400 },
+  cta: { minHeight: 'clamp(40px, calc(2.8 * var(--vw)), 72px)', paddingInline: 'clamp(16px, calc(1.4 * var(--vw)), 36px)', fontSize: tokens.fontSizeBase400 },
   fan: {
     position: 'relative',
     zIndex: 1,
-    height: 'clamp(220px, 26vw, 720px)',
+    height: 'clamp(220px, calc(26 * var(--vw)), 720px)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    '@media (max-width: 900px)': { height: 'clamp(200px, 50vw, 360px)' },
+    '@media (max-width: 900px)': { height: 'clamp(200px, calc(50 * var(--vw)), 360px)' },
   },
   fanCard: {
     position: 'absolute',
@@ -69,16 +69,16 @@ const useStyles = makeStyles({
     animationFillMode: 'backwards',
   },
   section: {
-    padding: 'clamp(24px, 3vw, 96px) clamp(16px, 4vw, 120px)',
+    padding: 'clamp(24px, calc(3 * var(--vw)), 96px) clamp(16px, calc(4 * var(--vw)), 120px)',
     display: 'flex',
     flexDirection: 'column',
-    gap: 'clamp(16px, 1.6vw, 40px)',
+    gap: 'clamp(16px, calc(1.6 * var(--vw)), 40px)',
   },
   sectionTitle: { fontSize: tokens.fontSizeBase600, fontWeight: tokens.fontWeightSemibold, margin: 0 },
   tiles: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
-    gap: 'clamp(16px, 1.6vw, 40px)',
+    gap: 'clamp(16px, calc(1.6 * var(--vw)), 40px)',
   },
   tile: {
     display: 'flex',
@@ -93,15 +93,15 @@ const useStyles = makeStyles({
   },
   tileArt: {
     position: 'relative',
-    height: 'clamp(150px, 12vw, 340px)',
+    height: 'clamp(150px, calc(12 * var(--vw)), 340px)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 'clamp(6px, 0.6vw, 16px)',
+    gap: 'clamp(6px, calc(0.6 * var(--vw)), 16px)',
     overflow: 'hidden',
     backgroundColor: '#05090f',
   },
-  tileBody: { padding: 'clamp(16px, 1.4vw, 36px)', display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, flex: 1 },
+  tileBody: { padding: 'clamp(16px, calc(1.4 * var(--vw)), 36px)', display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, flex: 1 },
   tileHead: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
   tileTitle: { fontSize: tokens.fontSizeBase500, fontWeight: tokens.fontWeightSemibold },
   meta: { color: tokens.colorNeutralForeground3, fontSize: tokens.fontSizeBase200, letterSpacing: '0.04em' },
@@ -149,7 +149,7 @@ const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 zIndex: i === 2 ? 5 : 5 - Math.abs(i - 2),
               }}
             >
-              <GameCard width="clamp(96px, 10vw, 280px)" label="">
+              <GameCard width="clamp(96px, calc(10 * var(--vw)), 280px)" label="">
                 {c.kind === 'pazaak'
                   ? <PazaakCardFace variant={c.variant!} value={c.value} />
                   : <SabaccCardFace value={c.value} suit={c.suit ?? null} />}
@@ -167,7 +167,7 @@ const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               <TableSurface />
               {[{ v: 'main', n: 9 }, { v: 'main', n: 7 }, { v: 'positive', n: 4 }].map((c, i) => (
                 <div key={i} style={{ position: 'relative', zIndex: 1 }}>
-                  <GameCard width="clamp(54px, 4.6vw, 130px)" label="">
+                  <GameCard width="clamp(54px, calc(4.6 * var(--vw)), 130px)" label="">
                     <PazaakCardFace variant={c.v as 'main' | 'positive'} value={c.n} resolved={c.v !== 'main'} />
                   </GameCard>
                 </div>
@@ -193,7 +193,7 @@ const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               <TableSurface accent="#ffcc47" />
               {[{ v: 5, s: 'square' }, { v: 0, s: null }, { v: -5, s: 'triangle' }].map((c, i) => (
                 <div key={i} style={{ position: 'relative', zIndex: 1 }}>
-                  <GameCard width="clamp(54px, 4.6vw, 130px)" label="">
+                  <GameCard width="clamp(54px, calc(4.6 * var(--vw)), 130px)" label="">
                     <SabaccCardFace value={c.v} suit={c.s as 'square' | 'triangle' | null} />
                   </GameCard>
                 </div>
@@ -246,7 +246,7 @@ const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               <TableSurface accent="#ff6262" />
               {[{ v: 3, s: 'circle' }, { v: -3, s: 'square' }].map((c, i) => (
                 <div key={i} style={{ position: 'relative', zIndex: 1 }}>
-                  <GameCard width="clamp(54px, 4.6vw, 130px)" label="">
+                  <GameCard width="clamp(54px, calc(4.6 * var(--vw)), 130px)" label="">
                     <SabaccCardFace value={c.v} suit={c.s as 'circle' | 'square'} />
                   </GameCard>
                 </div>

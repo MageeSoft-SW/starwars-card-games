@@ -1,4 +1,12 @@
 /* Minimal global reset. Colours come from the Fluent theme (see src/theme). */
+
+/* UI zoom (src/theme/uiScale.ts) scales the whole app like browser zoom on large screens.
+   CSS zoom also multiplies viewport units, so styles use --vw / --vh, which divide it back out. */
+:root {
+  --zoom: 1;
+  --vw: calc(1vw / var(--zoom));
+  --vh: calc(1vh / var(--zoom));
+}
 *,
 *::before,
 *::after {

@@ -13,8 +13,8 @@ const COLORS: Record<LogTone, string> = {
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tokens.spacingVerticalS, textAlign: 'center' },
   emblem: {
-    width: 'clamp(56px, 4.4vw, 110px)',
-    height: 'clamp(56px, 4.4vw, 110px)',
+    width: 'clamp(56px, calc(4.4 * var(--vw)), 110px)',
+    height: 'clamp(56px, calc(4.4 * var(--vw)), 110px)',
     borderRadius: '50%',
     display: 'flex',
     alignItems: 'center',
@@ -28,7 +28,7 @@ const useStyles = makeStyles({
   title: {
     fontFamily: '"Orbitron", system-ui, sans-serif',
     fontWeight: 800,
-    fontSize: 'clamp(20px, 1.6vw, 40px)',
+    fontSize: 'clamp(20px, calc(1.6 * var(--vw)), 40px)',
     letterSpacing: '0.04em',
     textTransform: 'uppercase',
   },
