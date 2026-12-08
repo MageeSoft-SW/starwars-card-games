@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Badge,
   Button,
   Card,
   FluentProvider,
@@ -12,17 +11,9 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import { tableTheme } from '../../theme/appTheme';
-import { ArrowRight24Regular, Book20Regular, Home20Regular } from '@fluentui/react-icons';
-import {
-  CardBack,
-  ChipStack,
-  DeckStack,
-  FLUID_TYPE,
-  GameCard,
-  SabaccCardFace,
-  SpikeDie,
-  TableSurface,
-} from '../../components/svg';
+import { ArrowRight24Regular, Book20Regular, Dismiss20Regular, Home20Regular, TextBulletListLtr20Regular } from '@fluentui/react-icons';
+import { FLUID_TYPE, GameCard, SabaccCardFace, TableSurface } from '../../components/svg';
+import { SabaccTable } from './SabaccTable';
 import { SabaccGame } from './gameLogic';
 import { OptionPills, RankPicker, SetupScreen, SetupSection } from '../../components/setup/SetupScreen';
 import { GameLog, type LogEntry, type LogTone } from '../../components/GameLog';
@@ -36,17 +27,12 @@ import { useNewEntries } from '../../audio/useNewEntries';
 import { legalActions } from './engine';
 import { evaluateHand } from './handEvaluator';
 import { describeCard } from './deck';
-import type { Difficulty, SabaccAction, SabaccCard, SabaccPlayer, SabaccState, SeatSetup } from './types';
+import type { Difficulty, SabaccAction, SabaccCard, SabaccState, SeatSetup } from './types';
 
 const HUMAN_ID = 'player-0';
-const HAND_CARD_W = 'clamp(64px, min(7vw, 15vh), 190px)';
-const PILE_CARD_W = 'clamp(54px, min(5.4vw, 12vh), 150px)';
-const SEAT_CARD_W = 'clamp(26px, min(2.4vw, 5vh), 64px)';
 const SHOWDOWN_CARD_W = 'clamp(40px, 3.4vw, 96px)';
 const AI_NAMES = ['Lando-bot K7', 'Vexa Toll', 'Grakkus Mor', 'Ilo Venn', 'Durga-9'];
 const AI_DELAY_MS = 900;
-/** Chip stacks are drawn in px; scale them with the viewport width at mount. */
-const chipSize = () => (typeof window === 'undefined' ? 44 : Math.round(Math.min(110, Math.max(36, window.innerWidth * 0.03))));
 
 type LogItem = SabaccState['actionHistory'][number];
 
@@ -86,124 +72,9 @@ const useStyles = makeStyles({
     backgroundColor: '#05090f',
     color: tokens.colorNeutralForeground1,
   },
-  table: {
-    position: 'relative',
-    zIndex: 1,
-    height: '100%',
-    boxSizing: 'border-box',
-    maxWidth: '2600px',
-    margin: '0 auto',
-    padding: 'clamp(8px, 1vw, 28px)',
-    display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1fr) clamp(220px, 18vw, 460px)',
-    gridTemplateRows: 'auto minmax(0, 1fr) auto',
-    gap: 'clamp(8px, 1vw, 24px)',
-  },
-  panel: {
-    backgroundColor: 'rgba(12, 22, 36, 0.62)',
-    backdropFilter: 'blur(6px)',
-    border: '1px solid rgba(127, 216, 255, 0.2)',
-    borderRadius: tokens.borderRadiusXLarge,
-    padding: 'clamp(8px, 0.9vw, 24px)',
-  },
-  seats: {
-    gridColumn: '1 / 2',
-    display: 'flex',
-    gap: 'clamp(8px, 1vw, 24px)',
-    justifyContent: 'center',
-    flexWrap: 'wrap',
-  },
-  seat: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: '6px',
-    minWidth: 'clamp(140px, 11vw, 300px)',
-    position: 'relative',
-  },
-  seatActive: {
-    boxShadow: '0 0 0 2px rgba(90, 180, 255, 0.85), 0 0 20px rgba(90, 180, 255, 0.35)',
-  },
-  seatOut: { opacity: 0.45 },
-  seatCards: { display: 'flex', gap: '4px', minHeight: '20px' },
-  seatName: { fontWeight: tokens.fontWeightSemibold, fontSize: tokens.fontSizeBase400 },
-  credits: {
-    fontFamily: '"Orbitron", system-ui, sans-serif',
-    fontWeight: 700,
-    color: '#ffe28a',
-  },
-  lastAction: { color: tokens.colorNeutralForeground3, fontSize: tokens.fontSizeBase200, minHeight: '1.4em', textAlign: 'center' },
-  dealer: {
-    position: 'absolute',
-    top: '6px',
-    left: '8px',
-    width: '1.6em',
-    height: '1.6em',
-    borderRadius: '50%',
-    backgroundColor: '#f4f4ff',
-    color: '#0b1220',
-    fontWeight: 800,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontSize: tokens.fontSizeBase200,
-  },
-  center: {
-    gridColumn: '1 / 2',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-evenly',
-    gap: 'clamp(12px, 2vw, 64px)',
-    flexWrap: 'wrap',
-    minHeight: 0,
-  },
-  centerBlock: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' },
-  piles: { display: 'flex', gap: 'clamp(12px, 1.4vw, 36px)', alignItems: 'flex-end' },
-  pots: { display: 'flex', gap: 'clamp(16px, 2vw, 56px)', alignItems: 'flex-end' },
-  potAmount: { fontFamily: '"Orbitron", system-ui, sans-serif', fontWeight: 800, fontSize: tokens.fontSizeBase500, color: '#ffe28a' },
-  potLabel: { fontSize: tokens.fontSizeBase200, color: tokens.colorNeutralForeground3, textTransform: 'uppercase', letterSpacing: '0.06em' },
-  dice: { display: 'flex', gap: '10px' },
-  phase: { fontSize: tokens.fontSizeBase500, fontWeight: tokens.fontWeightSemibold },
-  shift: {
-    fontFamily: '"Orbitron", system-ui, sans-serif',
-    fontWeight: 800,
-    color: '#ffcc47',
-    textShadow: '0 0 12px rgba(255, 204, 71, 0.8)',
-    letterSpacing: '0.12em',
-  },
-  player: {
-    gridColumn: '1 / 2',
-    display: 'grid',
-    gridTemplateColumns: 'auto 1fr',
-    alignItems: 'center',
-    gap: 'clamp(12px, 1.6vw, 40px)',
-    '@media (max-width: 900px)': { gridTemplateColumns: '1fr' },
-  },
-  hand: { display: 'flex', gap: 'clamp(6px, 0.8vw, 20px)', paddingTop: '10px', flexWrap: 'wrap' },
-  info: { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: 0 },
-  infoRow: { display: 'flex', alignItems: 'baseline', gap: tokens.spacingHorizontalL, flexWrap: 'wrap' },
-  total: {
-    fontFamily: '"Orbitron", system-ui, sans-serif',
-    fontWeight: 800,
-    fontSize: 'clamp(28px, 2.4vw, 64px)',
-    lineHeight: 1,
-    color: '#cfe8ff',
-    textShadow: '0 0 12px rgba(90, 180, 255, 0.7)',
-  },
-  totalZero: { color: '#b9ffd6', textShadow: '0 0 14px rgba(79, 227, 154, 0.9)' },
-  actions: { display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap', alignItems: 'center' },
   actionButton: { minHeight: 'clamp(34px, 2.4vw, 64px)', fontSize: tokens.fontSizeBase400 },
-  raise: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, minWidth: 'clamp(220px, 18vw, 440px)' },
-  side: {
-    gridColumn: '2 / 3',
-    gridRow: '1 / 4',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalM,
-    minHeight: 0,
-  },
   log: { overflowY: 'auto', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '4px' },
-  logLine: { fontSize: tokens.fontSizeBase200, color: tokens.colorNeutralForeground2 },
+  drawerHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
   overlay: {
     position: 'absolute',
     inset: 0,
@@ -227,22 +98,11 @@ const useStyles = makeStyles({
   entry: { display: 'grid', gridTemplateColumns: 'minmax(120px, 14vw) 1fr auto', alignItems: 'center', gap: tokens.spacingHorizontalL },
   entryWinner: { backgroundColor: 'rgba(79, 227, 154, 0.12)', borderRadius: tokens.borderRadiusLarge, outline: '1px solid rgba(79, 227, 154, 0.5)' },
   entryCards: { display: 'flex', gap: '6px', flexWrap: 'wrap' },
-  setup: {
-    position: 'relative',
-    zIndex: 1,
-    height: '100%',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '2vw',
-    boxSizing: 'border-box',
-  },
   setupCta: {
     minHeight: 'clamp(44px, 3vw, 80px)',
     paddingInline: 'clamp(20px, 1.8vw, 48px)',
     fontSize: tokens.fontSizeBase500,
   },
-  setupCard: { width: 'min(720px, 100%)', padding: 'clamp(16px, 1.6vw, 40px)', display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL },
   optionRow: { display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
 });
 
@@ -266,6 +126,7 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
   const [handsPerMatch, setHandsPerMatch] = useState<number | null>(10);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [raiseAmount, setRaiseAmount] = useState(10);
+  const [logOpen, setLogOpen] = useState(false);
 
   const refresh = useCallback((g: SabaccGame) => setView(g.getView(HUMAN_ID)), []);
 
@@ -317,8 +178,7 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
   const legal = useMemo(() => (view ? legalActions(view, HUMAN_ID) : null), [view]);
   const myTurn = Boolean(view && me && view.players[view.currentPlayerIndex]?.id === HUMAN_ID && (view.phase === 'trade' || view.phase === 'bet'));
   const evaluation = me && me.hand.length ? evaluateHand(me.hand, view!.config) : null;
-  const topDiscard = view?.discardPile.at(-1);
-  const raiseBounds = legal?.raise ?? null;
+    const raiseBounds = legal?.raise ?? null;
   const clampedRaise = raiseBounds ? Math.min(raiseBounds.max, Math.max(raiseBounds.min, raiseAmount)) : 0;
 
   // Keyboard shortcuts
@@ -396,185 +256,128 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
     );
   }
 
-  const opponentsList = view.players.filter(p => p.id !== HUMAN_ID);
   const current = view.players[view.currentPlayerIndex];
-  const phaseLabel = view.phase === 'trade' ? 'Trading' : view.phase === 'bet' ? 'Betting' : view.phase === 'handEnd' ? 'Showdown' : 'Match over';
   const nameOf = (id: string) => view.players.find(p => p.id === id)?.name ?? id;
-
-  const seatPlate = (p: SabaccPlayer) => {
-    const isCurrent = current?.id === p.id && (view.phase === 'trade' || view.phase === 'bet');
-    const classes = [styles.panel, styles.seat, isCurrent ? styles.seatActive : '', p.status === 'out' ? styles.seatOut : ''].join(' ');
-    return (
-      <div key={p.id} className={classes}>
-        {view.players[view.dealerIndex]?.id === p.id && <Tooltip content="Dealer" relationship="label"><span className={styles.dealer}>D</span></Tooltip>}
-        <Text className={styles.seatName}>{p.name}</Text>
-        <Text className={styles.credits}>{p.credits} cr</Text>
-        <div className={styles.seatCards}>
-          {p.status === 'active'
-            ? Array.from({ length: p.handCount }, (_, i) => <GameCard key={i} width={SEAT_CARD_W} label="Hidden card"><CardBack tint="#ffcc47" /></GameCard>)
-            : <Badge color={p.status === 'junked' ? 'danger' : 'subtle'}>{p.status === 'junked' ? 'Junked' : 'Out'}</Badge>}
-        </div>
-        <Text className={styles.lastAction}>{isCurrent ? <ThinkingIcon title="Thinking" /> : p.lastAction ?? ''}</Text>
-      </div>
-    );
+  const canTrade = myTurn && view.phase === 'trade';
+  const toggleCard = (id: string) => setSelectedCardId(prev => (prev === id ? null : id));
+  const onDrawPile = () => {
+    if (selectedCardId && legal?.swapDeck) dispatch({ type: 'SWAP_DECK', playerId: HUMAN_ID, discardCardId: selectedCardId });
+    else if (legal?.gain) dispatch({ type: 'GAIN', playerId: HUMAN_ID });
   };
+  const onDiscardPile = () => {
+    if (selectedCardId && legal?.swapDiscard) dispatch({ type: 'SWAP_DISCARD', playerId: HUMAN_ID, discardCardId: selectedCardId });
+    else if (legal?.buyDiscard) dispatch({ type: 'BUY_DISCARD', playerId: HUMAN_ID });
+  };
+
+  const log = (
+    <GameLog
+      className={styles.log}
+      label="Table log"
+      entries={[...view.actionHistory].reverse().slice(0, 60).map((e, i): LogEntry => {
+        const st = logStyle(e);
+        return { key: `${e.ts}-${i}`, icon: st.icon, tone: st.tone, who: e.playerName, text: `${e.action.toLowerCase()} ${e.detail ?? ''}` };
+      })}
+    />
+  );
+  const keysHint = <Text size={200} className="sb-keys">Keys: 1–5 select · G gain · B buy · S/D swap · T stand · C check/call · R raise · J junk</Text>;
 
   return (
     <FluentProvider theme={tableTheme} style={DARK_STYLE}>
       <div className={styles.root}>
         <TableSurface accent="#ffcc47" />
-        <div className={styles.table}>
-          {/* Opponents */}
-          <div className={styles.seats}>{opponentsList.map(seatPlate)}</div>
-
-          {/* Centre: piles, pots, dice */}
-          <div className={`${styles.panel} ${styles.center}`}>
-            <div className={styles.centerBlock}>
-              <div className={styles.piles}>
-                <div className={styles.centerBlock}>
-                  <DeckStack
-                    count={view.drawCount}
-                    label="Draw pile"
-                    onClick={myTurn && view.phase === 'trade' ? () => {
-                      if (selectedCardId && legal?.swapDeck) dispatch({ type: 'SWAP_DECK', playerId: HUMAN_ID, discardCardId: selectedCardId });
-                      else if (legal?.gain) dispatch({ type: 'GAIN', playerId: HUMAN_ID });
-                    } : undefined}
-                  />
-                  <Text className={styles.potLabel}>Draw</Text>
+        <div className="sb-shell">
+          <div className="sb-layout">
+          <div className="sb-main">
+            <SabaccTable
+              view={view}
+              humanId={HUMAN_ID}
+              evaluation={evaluation}
+              selectedCardId={selectedCardId}
+              canTrade={canTrade}
+              onToggleCard={toggleCard}
+              onDrawPile={onDrawPile}
+              onDiscardPile={onDiscardPile}
+              overlay={logOpen ? (
+                <div className="sb-panel sb-drawer" role="dialog" aria-label="Table log">
+                  <div className={styles.drawerHead}>
+                    <Title3>Table log</Title3>
+                    <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close log" onClick={() => setLogOpen(false)} />
+                  </div>
+                  {log}
+                  {keysHint}
                 </div>
-                <div className={styles.centerBlock}>
-                  {topDiscard ? (
-                    <Tooltip content={selectedCardId ? 'Swap your selected card for this one (D)' : `Buy for ${2 * view.config.ante} (B), or select a hand card to swap`} relationship="description">
-                      <SabaccCard
-                        card={topDiscard}
-                        width={PILE_CARD_W}
-                        onClick={myTurn && view.phase === 'trade' ? () => {
-                          if (selectedCardId && legal?.swapDiscard) dispatch({ type: 'SWAP_DISCARD', playerId: HUMAN_ID, discardCardId: selectedCardId });
-                          else if (legal?.buyDiscard) dispatch({ type: 'BUY_DISCARD', playerId: HUMAN_ID });
-                        } : undefined}
-                      />
-                    </Tooltip>
-                  ) : <div style={{ width: PILE_CARD_W }} />}
-                  <Text className={styles.potLabel}>Discard</Text>
-                </div>
-              </div>
-            </div>
-
-            <div className={styles.pots}>
-              <div className={styles.centerBlock}>
-                <ChipStack amount={view.handPot} color="blue" label="Hand pot" size={chipSize()} />
-                <Text className={styles.potAmount}>{view.handPot}</Text>
-                <Text className={styles.potLabel}>Hand pot</Text>
-              </div>
-              <div className={styles.centerBlock}>
-                <ChipStack amount={view.sabaccPot} color="gold" label="Sabacc pot" size={chipSize()} />
-                <Text className={styles.potAmount}>{view.sabaccPot}</Text>
-                <Text className={styles.potLabel}>Sabacc pot</Text>
-              </div>
-            </div>
-
-            <div className={styles.centerBlock}>
-              <div className={styles.dice}>
-                <SpikeDie key={`a${view.rollCount}`} face={view.lastDice?.[0] ?? 'spike'} rolling={view.rollCount > 0} highlight={view.lastShift} size="clamp(40px, 3.4vw, 96px)" />
-                <SpikeDie key={`b${view.rollCount}`} face={view.lastDice?.[1] ?? 'spike'} rolling={view.rollCount > 0} highlight={view.lastShift} size="clamp(40px, 3.4vw, 96px)" />
-              </div>
-              {view.lastShift && <Text className={styles.shift}>SABACC SHIFT</Text>}
-              <Text className={styles.phase}>Hand {view.handNumber}{view.config.handsPerMatch ? ` of ${view.config.handsPerMatch}` : ''} · Round {view.round}/3</Text>
-              <Text>{phaseLabel}{current && (view.phase === 'trade' || view.phase === 'bet') ? ` · ${current.id === HUMAN_ID ? 'your turn' : `${current.name} to act`}` : ''}</Text>
-              {view.phase === 'bet' && view.currentBet > 0 && <Text>Current bet: {view.currentBet}</Text>}
-            </div>
-          </div>
-
-          {/* Player */}
-          <div className={`${styles.panel} ${styles.player}`}>
-            <div className={styles.hand} aria-label="Your hand">
-              {me.status === 'active' ? me.hand.map((card, i) => (
-                <Tooltip key={card.id} content={view.phase === 'trade' ? `Select to swap (${i + 1})` : describeCard(card)} relationship="description">
-                  <SabaccCard
-                    card={card}
-                    width={HAND_CARD_W}
-                    selected={selectedCardId === card.id}
-                    onClick={myTurn && view.phase === 'trade' ? () => setSelectedCardId(prev => (prev === card.id ? null : card.id)) : undefined}
-                  />
+              ) : undefined}
+              cornerLeft={(
+                <>
+                  <Tooltip content="Leave table" relationship="label"><Button size="large" icon={<Home20Regular />} onClick={onExit} /></Tooltip>
+                  <Tooltip content="Rules" relationship="label"><Button size="large" icon={<Book20Regular />} onClick={onOpenRules} /></Tooltip>
+                </>
+              )}
+              cornerRight={(
+                <Tooltip content={logOpen ? 'Hide table log' : 'Show table log'} relationship="label">
+                  <Button className="sb-log-toggle" size="large" appearance={logOpen ? 'primary' : 'secondary'} icon={<TextBulletListLtr20Regular />} onClick={() => setLogOpen(o => !o)} />
                 </Tooltip>
-              )) : <Badge size="extra-large" color={me.status === 'junked' ? 'danger' : 'subtle'}>{me.status === 'junked' ? 'You junked this hand' : 'You are out of the match'}</Badge>}
-            </div>
-            <div className={styles.info}>
-              <div className={styles.infoRow}>
-                {evaluation && (
-                  <span className={`${styles.total} ${evaluation.total === 0 ? styles.totalZero : ''}`} aria-label={`Hand total ${evaluation.total}`}>
-                    {evaluation.total > 0 ? '+' : ''}{evaluation.total}
-                  </span>
+              )}
+            />
+
+            {/* Action bar */}
+            <div className="sb-panel sb-bar">
+              <div className="sb-bar-actions">
+                {canTrade && legal && (
+                  <>
+                    <Button className={styles.actionButton} appearance="primary" disabled={!legal.gain} onClick={() => dispatch({ type: 'GAIN', playerId: HUMAN_ID })}>Gain −{view.config.ante} (G)</Button>
+                    <Button className={styles.actionButton} disabled={!legal.buyDiscard} onClick={() => dispatch({ type: 'BUY_DISCARD', playerId: HUMAN_ID })}>Buy discard −{2 * view.config.ante} (B)</Button>
+                    <Tooltip content={selectedCardId ? 'Discard the selected card and draw from the deck' : 'Select a card in your hand first'} relationship="description">
+                      <Button className={styles.actionButton} disabled={!legal.swapDeck || !selectedCardId} onClick={() => selectedCardId && dispatch({ type: 'SWAP_DECK', playerId: HUMAN_ID, discardCardId: selectedCardId })}>Swap deck (S)</Button>
+                    </Tooltip>
+                    <Tooltip content={selectedCardId ? 'Take the top discard and discard the selected card' : 'Select a card in your hand first'} relationship="description">
+                      <Button className={styles.actionButton} disabled={!legal.swapDiscard || !selectedCardId} onClick={() => selectedCardId && dispatch({ type: 'SWAP_DISCARD', playerId: HUMAN_ID, discardCardId: selectedCardId })}>Swap discard (D)</Button>
+                    </Tooltip>
+                    <Button className={styles.actionButton} onClick={() => dispatch({ type: 'STAND', playerId: HUMAN_ID })}>Stand (T)</Button>
+                    <Button className={styles.actionButton} appearance="subtle" onClick={() => dispatch({ type: 'JUNK', playerId: HUMAN_ID })}>Junk −{view.config.ante} (J)</Button>
+                  </>
                 )}
-                <div>
-                  {evaluation && <Text as="p" block weight="semibold" size={500} style={{ margin: 0 }}>{evaluation.name}</Text>}
-                  <Text className={styles.credits}>{me.credits} credits</Text>
-                </div>
+
+                {myTurn && view.phase === 'bet' && legal && (
+                  <>
+                    {legal.check
+                      ? <Button className={styles.actionButton} appearance="primary" onClick={() => dispatch({ type: 'CHECK', playerId: HUMAN_ID })}>Check (C)</Button>
+                      : <Button className={styles.actionButton} appearance="primary" disabled={!legal.call} onClick={() => dispatch({ type: 'CALL', playerId: HUMAN_ID })}>Call {legal.callAmount} (C)</Button>}
+                    {raiseBounds && (
+                      <div className="sb-raise">
+                        <Slider
+                          min={raiseBounds.min}
+                          max={raiseBounds.max}
+                          step={view.config.ante}
+                          value={clampedRaise}
+                          onChange={(_, d) => setRaiseAmount(d.value)}
+                          aria-label="Raise amount"
+                          style={{ flex: 1 }}
+                        />
+                        <Button className={styles.actionButton} onClick={() => dispatch({ type: 'RAISE', playerId: HUMAN_ID, amount: clampedRaise })}>
+                          {legal.callAmount > 0 ? 'Raise' : 'Bet'} {clampedRaise} (R)
+                        </Button>
+                      </div>
+                    )}
+                    <Button className={styles.actionButton} appearance="subtle" onClick={() => dispatch({ type: 'JUNK', playerId: HUMAN_ID })}>Junk −{view.config.ante} (J)</Button>
+                    {view.currentBet > 0 && <Text className="sb-status">Current bet {view.currentBet}</Text>}
+                  </>
+                )}
+
+                {!myTurn && (view.phase === 'trade' || view.phase === 'bet') && (
+                  <Text size={400} className="sb-status"><ThinkingIcon /> {current?.name} is {view.phase === 'trade' ? 'trading' : 'betting'}…</Text>
+                )}
+                {view.error && <Text style={{ color: tokens.colorPaletteRedForeground1 }}>{view.error}</Text>}
               </div>
-
-              {myTurn && view.phase === 'trade' && legal && (
-                <div className={styles.actions}>
-                  <Button className={styles.actionButton} appearance="primary" disabled={!legal.gain} onClick={() => dispatch({ type: 'GAIN', playerId: HUMAN_ID })}>Gain card −{view.config.ante} (G)</Button>
-                  <Button className={styles.actionButton} disabled={!legal.buyDiscard} onClick={() => dispatch({ type: 'BUY_DISCARD', playerId: HUMAN_ID })}>Buy discard −{2 * view.config.ante} (B)</Button>
-                  <Tooltip content={selectedCardId ? 'Discard the selected card and draw from the deck' : 'Select a card in your hand first'} relationship="description">
-                    <Button className={styles.actionButton} disabled={!legal.swapDeck || !selectedCardId} onClick={() => selectedCardId && dispatch({ type: 'SWAP_DECK', playerId: HUMAN_ID, discardCardId: selectedCardId })}>Swap with deck (S)</Button>
-                  </Tooltip>
-                  <Tooltip content={selectedCardId ? 'Take the top discard and discard the selected card' : 'Select a card in your hand first'} relationship="description">
-                    <Button className={styles.actionButton} disabled={!legal.swapDiscard || !selectedCardId} onClick={() => selectedCardId && dispatch({ type: 'SWAP_DISCARD', playerId: HUMAN_ID, discardCardId: selectedCardId })}>Swap with discard (D)</Button>
-                  </Tooltip>
-                  <Button className={styles.actionButton} onClick={() => dispatch({ type: 'STAND', playerId: HUMAN_ID })}>Stand (T)</Button>
-                  <Button className={styles.actionButton} appearance="subtle" onClick={() => dispatch({ type: 'JUNK', playerId: HUMAN_ID })}>Junk −{view.config.ante} (J)</Button>
-                </div>
-              )}
-
-              {myTurn && view.phase === 'bet' && legal && (
-                <div className={styles.actions}>
-                  {legal.check
-                    ? <Button className={styles.actionButton} appearance="primary" onClick={() => dispatch({ type: 'CHECK', playerId: HUMAN_ID })}>Check (C)</Button>
-                    : <Button className={styles.actionButton} appearance="primary" disabled={!legal.call} onClick={() => dispatch({ type: 'CALL', playerId: HUMAN_ID })}>Call {legal.callAmount} (C)</Button>}
-                  {raiseBounds && (
-                    <div className={styles.raise}>
-                      <Slider
-                        min={raiseBounds.min}
-                        max={raiseBounds.max}
-                        step={view.config.ante}
-                        value={clampedRaise}
-                        onChange={(_, d) => setRaiseAmount(d.value)}
-                        aria-label="Raise amount"
-                        style={{ flex: 1 }}
-                      />
-                      <Button className={styles.actionButton} onClick={() => dispatch({ type: 'RAISE', playerId: HUMAN_ID, amount: clampedRaise })}>
-                        {legal.callAmount > 0 ? 'Raise' : 'Bet'} {clampedRaise} (R)
-                      </Button>
-                    </div>
-                  )}
-                  <Button className={styles.actionButton} appearance="subtle" onClick={() => dispatch({ type: 'JUNK', playerId: HUMAN_ID })}>Junk −{view.config.ante} (J)</Button>
-                </div>
-              )}
-
-              {!myTurn && (view.phase === 'trade' || view.phase === 'bet') && (
-                <Text>{current?.name} is {view.phase === 'trade' ? 'trading' : 'betting'}…</Text>
-              )}
-              {view.error && <Text style={{ color: tokens.colorPaletteRedForeground1 }}>{view.error}</Text>}
             </div>
           </div>
 
-          {/* Side: log and controls */}
-          <div className={`${styles.panel} ${styles.side}`}>
+          {/* Wide screens: the log as a side panel */}
+          <aside className="sb-panel sb-aside" aria-label="Table log">
             <Title3>Table log</Title3>
-            <GameLog
-              className={styles.log}
-              label="Table log"
-              entries={[...view.actionHistory].reverse().slice(0, 60).map((e, i): LogEntry => {
-                const st = logStyle(e);
-                return { key: `${e.ts}-${i}`, icon: st.icon, tone: st.tone, who: e.playerName, text: `${e.action.toLowerCase()} ${e.detail ?? ''}` };
-              })}
-            />
-            <Text size={200}>Keys: 1–5 select · G gain · B buy · S/D swap · T stand · C check/call · R raise · J junk</Text>
-            <div className={styles.optionRow}>
-              <Button icon={<Book20Regular />} onClick={onOpenRules}>Rules</Button>
-              <Button icon={<Home20Regular />} onClick={onExit}>Leave table</Button>
-            </div>
+            {log}
+            {keysHint}
+          </aside>
           </div>
         </div>
 
