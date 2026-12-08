@@ -1,23 +1,28 @@
 // Pure Dejarik reducer for the UI: pieces keep ids so they can animate, and a turn is played
-// one step at a time (a move, or a capture followed by optional chained captures).
+// one step at a time (a move; or an attack and its optional chain; or a Scout's move and attack).
 
-import { CREATURES, KINDS, SPACES, START_ORDER, START_RAYS, other, spaceAt, spaceLabel, type CreatureKind, type Side } from './board';
-import { LAST_PIECE_TURNS, QUIET_LIMIT, attackTargets, encode, finishTurn, generatePlays, moveTargets, type Board, type EndReason, type SideIdx } from './core';
+import { SPACES, START_ORDER, START_RAYS, TYPES, creatureName, other, spaceAt, spaceLabel, type PieceType, type Side } from './board';
+import {
+  LAST_PIECE_TURNS, QUIET_LIMIT, attackTargets, encode, finishTurn, generatePlays, moveTargets,
+  type Board, type EndReason, type SideIdx,
+} from './core';
 import type { Difficulty } from '../../components/setup/ranks';
 
-export interface DejarikPiece { id: string; side: Side; kind: CreatureKind; space: number }
+export interface DejarikPiece { id: string; side: Side; type: PieceType; space: number; moved: boolean }
 export interface PlayerSlot { name: string; isAI: boolean; difficulty?: Difficulty }
 
 export type LogKind = 'start' | 'move' | 'capture' | 'chain' | 'pass' | 'warn' | 'win' | 'draw';
 export interface DejarikLogItem { id: number; side: Side | null; kind: LogKind; text: string }
+
+/** A turn still in progress: the piece that acted may take one more step. */
+export interface Pending { pieceId: string; canMove: boolean; canAttack: boolean; chain: boolean }
 
 export interface DejarikState {
   pieces: DejarikPiece[];
   /** Captured pieces, in the order they were taken */
   taken: DejarikPiece[];
   toMove: Side;
-  /** The piece in the middle of a capture chain; only it may act until the turn ends */
-  chainPieceId: string | null;
+  pending: Pending | null;
   capturedThisTurn: boolean;
   lastPiece: Record<Side, number>;
   quiet: number;
@@ -40,7 +45,7 @@ const IDX_SIDE: Side[] = ['blue', 'red'];
 
 export const toBoard = (pieces: DejarikPiece[]): Board => {
   const b = new Int8Array(SPACES);
-  for (const p of pieces) b[p.space] = encode(SIDE_IDX[p.side], KINDS.indexOf(p.kind));
+  for (const p of pieces) b[p.space] = encode(SIDE_IDX[p.side], TYPES.indexOf(p.type), p.moved);
   return b;
 };
 
@@ -48,44 +53,48 @@ export function createInitialState(players: Record<Side, PlayerSlot>, first: Sid
   const pieces: DejarikPiece[] = [];
   (['blue', 'red'] as Side[]).forEach(side => {
     START_RAYS[side].forEach((ray, i) => {
-      const kind = START_ORDER[i];
-      pieces.push({ id: `${side}-${kind}`, side, kind, space: spaceAt(1, ray) });
+      const type = START_ORDER[i];
+      pieces.push({ id: `${side}-${type}`, side, type, space: spaceAt(1, ray), moved: false });
     });
   });
   return {
     pieces,
     taken: [],
     toMove: first,
-    chainPieceId: null,
+    pending: null,
     capturedThisTurn: false,
     lastPiece: { blue: 0, red: 0 },
     quiet: 0,
     turn: 1,
     players,
     over: null,
+    // The log shows the player's name beside each line, so texts never repeat it
     log: [{ id: 0, side: first, kind: 'start', text: 'First to move' }],
     lastMove: null,
   };
 }
 
-const nameOf = (kind: CreatureKind) => CREATURES[kind].name;
+const label = (p: DejarikPiece) => creatureName(p.side, p.type);
 
 /** Moves and attacks open to one piece right now. */
 export function pieceOptions(state: DejarikState, pieceId: string): { moves: number[]; attacks: number[] } {
+  const none = { moves: [], attacks: [] };
   const piece = state.pieces.find(p => p.id === pieceId);
-  if (!piece || state.over || piece.side !== state.toMove) return { moves: [], attacks: [] };
-  if (state.chainPieceId && state.chainPieceId !== pieceId) return { moves: [], attacks: [] };
+  if (!piece || state.over || piece.side !== state.toMove) return none;
+  const pend = state.pending;
+  if (pend && pend.pieceId !== pieceId) return none;
   const board = toBoard(state.pieces);
   return {
-    moves: state.chainPieceId ? [] : moveTargets(board, piece.space),
-    attacks: attackTargets(board, piece.space),
+    moves: !pend || pend.canMove ? moveTargets(board, piece.space) : [],
+    attacks: !pend || pend.canAttack ? attackTargets(board, piece.space) : [],
   };
 }
 
-/** Every tile the given side threatens (for the danger overlay). */
+/** Every space the given side could attack next turn (for the danger overlay). */
 export function threatenedSpaces(state: DejarikState, side: Side): Set<number> {
   const out = new Set<number>();
-  for (const p of state.pieces) if (p.side === side) CREATURES[p.kind].zone[p.space].forEach(s => out.add(s));
+  const board = toBoard(state.pieces);
+  for (const p of state.pieces) if (p.side === side) attackTargets(board, p.space).forEach(s => out.add(s));
   return out;
 }
 
@@ -100,42 +109,53 @@ export function applyAction(state: DejarikState, action: DejarikAction): Dejarik
   }
 
   if (action.type === 'END_TURN') {
-    if (!s.chainPieceId) return reject(state, 'Nothing to end: make a move or an attack');
+    if (!s.pending) return reject(state, 'Nothing to end: make a move or an attack');
     return endTurn(s);
   }
 
   const piece = s.pieces.find(p => p.id === action.pieceId);
   if (!piece || piece.side !== s.toMove) return reject(state, 'That piece cannot act now');
   const opts = pieceOptions(s, piece.id);
+  const scout = piece.type === 'scout';
+  const first = !s.pending;
 
   if (action.type === 'MOVE') {
     if (!opts.moves.includes(action.to)) return reject(state, 'Illegal move');
     const from = piece.space;
-    const moved = { ...piece, space: action.to };
-    const next = { ...s, pieces: s.pieces.map(p => (p.id === piece.id ? moved : p)), lastMove: { pieceId: piece.id, from, to: action.to, captured: false } };
-    const text = from === action.to ? `${nameOf(piece.kind)} circles back to ${spaceLabel(from)}` : `${nameOf(piece.kind)} moves to ${spaceLabel(action.to)}`;
-    return endTurn(pushLog(next, piece.side, 'move', text));
+    const moved: DejarikPiece = { ...piece, space: action.to, moved: true };
+    let next: DejarikState = { ...s, pieces: s.pieces.map(p => (p.id === piece.id ? moved : p)), lastMove: { pieceId: piece.id, from, to: action.to, captured: false } };
+    next = pushLog(next, piece.side, 'move', from === action.to ? `${label(piece)} steps out and back to ${spaceLabel(from)}` : `${label(piece)} moves to ${spaceLabel(action.to)}`);
+    // A Scout that moves first may still attack this turn
+    if (scout && first && attackTargets(toBoard(next.pieces), action.to).length > 0) {
+      return { ...next, pending: { pieceId: piece.id, canMove: false, canAttack: true, chain: false } };
+    }
+    return endTurn(next);
   }
 
   // ATTACK
-  if (!opts.attacks.includes(action.to)) return reject(state, 'No enemy in that attack zone');
+  if (!opts.attacks.includes(action.to)) return reject(state, 'No enemy in that attack range');
   const victim = s.pieces.find(p => p.space === action.to)!;
   const from = piece.space;
-  const moved = { ...piece, space: action.to };
-  const chained = s.chainPieceId === piece.id;
+  const moved: DejarikPiece = { ...piece, space: action.to, moved: true };
+  const chained = Boolean(s.pending?.chain);
   let next: DejarikState = {
     ...s,
     pieces: s.pieces.filter(p => p.id !== victim.id).map(p => (p.id === piece.id ? moved : p)),
     taken: [...s.taken, victim],
     capturedThisTurn: true,
-    chainPieceId: piece.id,
     lastMove: { pieceId: piece.id, from, to: action.to, captured: true },
   };
-  next = pushLog(next, piece.side, chained ? 'chain' : 'capture', `${nameOf(piece.kind)} ${chained ? 'chains on and takes' : 'takes'} ${s.players[victim.side].name === 'You' ? 'your' : `${s.players[victim.side].name}'s`} ${nameOf(victim.kind)} on ${spaceLabel(action.to)}`);
-  // The chain continues only while another enemy sits in the new attack zone
-  const more = attackTargets(toBoard(next.pieces), action.to).length > 0;
-  if (!more || !next.pieces.some(p => p.side !== piece.side)) return endTurn(next);
-  return next;
+  next = pushLog(next, piece.side, chained ? 'chain' : 'capture', `${label(piece)} ${chained ? 'chains on and takes' : 'takes'} ${label(victim)} on ${spaceLabel(action.to)}`);
+  if (!next.pieces.some(p => p.side !== piece.side)) return endTurn(next);
+  const board = toBoard(next.pieces);
+  if (scout) {
+    // A Scout attacks once; if it attacked first it may still move
+    if (first && moveTargets(board, action.to).length > 0) return { ...next, pending: { pieceId: piece.id, canMove: true, canAttack: false, chain: false } };
+    return endTurn(next);
+  }
+  // Chain attacks: continue while another enemy is in range from the new space
+  if (attackTargets(board, action.to).length > 0) return { ...next, pending: { pieceId: piece.id, canMove: false, canAttack: true, chain: true } };
+  return endTurn(next);
 }
 
 function pushLog(state: DejarikState, side: Side | null, kind: LogKind, text: string): DejarikState {
@@ -151,42 +171,37 @@ function endTurn(state: DejarikState): DejarikState {
     ...state,
     lastPiece: { blue: r.lastPiece[0], red: r.lastPiece[1] },
     quiet: r.quiet,
-    chainPieceId: null,
+    pending: null,
     capturedThisTurn: false,
   };
   if (r.outcome) return finish(next, r.outcome.winner === null ? null : IDX_SIDE[r.outcome.winner], r.outcome.reason);
 
-  const left = LAST_PIECE_WARN(next, mover);
-  if (left) next = pushLog(next, mover, 'warn', left);
+  const n = next.lastPiece[mover];
+  if (n > 0) {
+    const left = LAST_PIECE_TURNS - n;
+    next = pushLog(next, mover, 'warn', `Sudden death: ${left} turn${left === 1 ? '' : 's'} left to take a piece`);
+  }
 
   next = { ...next, toMove: other(mover), turn: next.turn + 1 };
-  // A player with no legal move passes; if neither can move the game is drawn
+  // A player with no legal action passes; if neither can act the game is drawn
   if (generatePlays(toBoard(next.pieces), SIDE_IDX[next.toMove]).length === 0) {
-    const passer = next.toMove;
-    next = pushLog(next, passer, 'pass', 'No legal move: the turn passes');
+    next = pushLog(next, next.toMove, 'pass', 'No legal move: the turn passes');
     if (generatePlays(toBoard(next.pieces), SIDE_IDX[mover]).length === 0) return finish(next, null, 'stalemate');
-    return endTurn({ ...next, capturedThisTurn: false });
+    return endTurn(next);
   }
   return next;
 }
 
-const LAST_PIECE_WARN = (s: DejarikState, side: Side): string | null => {
-  const n = s.lastPiece[side];
-  if (n === 0) return null;
-  const left = LAST_PIECE_TURNS - n;
-  return `One creature left: ${left} turn${left === 1 ? '' : 's'} to make a capture`;
-};
-
 const REASON_TEXT: Record<EndReason, string> = {
-  annihilation: 'captured every enemy creature',
-  lastPiece: `the losing side's last creature went ${LAST_PIECE_TURNS} turns without a capture`,
-  quiet: `no capture in ${QUIET_LIMIT} turns`,
+  annihilation: 'every opposing piece was taken',
+  lastPiece: `sudden death: the last piece went ${LAST_PIECE_TURNS} turns without taking a piece`,
+  quiet: `no piece taken in ${QUIET_LIMIT} turns`,
   stalemate: 'neither player can move',
   resign: 'the opponent resigned',
 };
 
 function finish(state: DejarikState, winner: Side | null, reason: EndReason): DejarikState {
-  const s = { ...state, over: { winner, reason }, chainPieceId: null };
+  const s = { ...state, over: { winner, reason }, pending: null };
   if (winner === null) return pushLog(s, null, 'draw', `Draw: ${REASON_TEXT[reason]}`);
   return pushLog(s, winner, 'win', `Victory: ${REASON_TEXT[reason]}`);
 }

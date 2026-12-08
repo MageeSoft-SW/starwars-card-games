@@ -13,7 +13,7 @@ import { BustIcon, DotIcon, ThinkingIcon, VictoryIcon, VoidIcon, EndTurnIcon } f
 import { useScreenActive } from '../../screenActive';
 import { sfx } from '../../audio/sfx';
 import { useNewEntries } from '../../audio/useNewEntries';
-import { CREATURES, KINDS, other, type CreatureKind, type Side } from './board';
+import { TEAM, TYPES, TYPE_INFO, creatureName, other, type PieceType, type Side } from './board';
 import { pieceOptions, reasonText, threatenedSpaces, type DejarikLogItem, type DejarikPiece, type DejarikState, type PlayerSlot } from './engine';
 import { DejarikGame } from './gameLogic';
 import { DejarikBoard } from './DejarikBoard';
@@ -61,7 +61,7 @@ const DejarikGameLayout: React.FC<Props> = ({ onExit, onOpenRules }) => {
   const [first, setFirst] = useState<FirstChoice>('you');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showDanger, setShowDanger] = useState(true);
-  const [chartPick, setChartPick] = useState<CreatureKind>('ghhhk');
+  const [chartPick, setChartPick] = useState<PieceType>('brute');
 
   const refresh = useCallback((g: DejarikGame) => setView(g.getState()), []);
 
@@ -100,12 +100,12 @@ const DejarikGameLayout: React.FC<Props> = ({ onExit, onOpenRules }) => {
   // ---- AI ----
   useEffect(() => {
     if (!game || !view || !screenActive || !game.isAITurn()) return;
-    const t = setTimeout(() => { game.processAIStep(); refresh(game); }, view.chainPieceId ? AI_CHAIN_DELAY_MS : AI_DELAY_MS);
+    const t = setTimeout(() => { game.processAIStep(); refresh(game); }, view.pending ? AI_CHAIN_DELAY_MS : AI_DELAY_MS);
     return () => clearTimeout(t);
   }, [game, view, refresh, screenActive]);
 
   // A chain locks selection to the capturing piece
-  const activeId = view?.chainPieceId ?? selectedId;
+  const activeId = view?.pending?.pieceId ?? selectedId;
   const opts = useMemo(() => (view && activeId && humanTurn ? pieceOptions(view, activeId) : { moves: [], attacks: [] }), [view, activeId, humanTurn]);
   const danger = useMemo(() => (view && showDanger && humanTurn ? threatenedSpaces(view, other(view.toMove)) : null), [view, showDanger, humanTurn]);
 
@@ -116,7 +116,7 @@ const DejarikGameLayout: React.FC<Props> = ({ onExit, onOpenRules }) => {
     refresh(game);
   }, [game, refresh]);
 
-  const selectable = useCallback((p: DejarikPiece) => Boolean(view && humanTurn && p.side === view.toMove && (!view.chainPieceId || view.chainPieceId === p.id)), [view, humanTurn]);
+  const selectable = useCallback((p: DejarikPiece) => Boolean(view && humanTurn && p.side === view.toMove && (!view.pending || view.pending.pieceId === p.id)), [view, humanTurn]);
 
   const onSpace = (space: number) => {
     if (!view || !humanTurn) return;
@@ -124,20 +124,20 @@ const DejarikGameLayout: React.FC<Props> = ({ onExit, onOpenRules }) => {
     if (activeId && opts.moves.includes(space)) { dispatch({ type: 'MOVE', pieceId: activeId, to: space }); return; }
     const p = view.pieces.find(x => x.space === space);
     if (p && selectable(p)) { sfx.click(); setSelectedId(prev => (prev === p.id ? null : p.id)); return; }
-    if (!view.chainPieceId) setSelectedId(null);
+    if (!view.pending) setSelectedId(null);
   };
 
-  // Keyboard: 1–4 select a creature, E ends a chain, Esc clears the selection
+  // Keyboard: 1–4 select Brute/Predator/Scout/Guardian, E ends an unfinished turn, Esc clears the selection
   useEffect(() => {
     if (!screenActive || !view || !humanTurn) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return;
       const k = e.key.toLowerCase();
-      if (k === 'escape' && !view.chainPieceId) setSelectedId(null);
-      else if (k === 'e' && view.chainPieceId) dispatch({ type: 'END_TURN' });
-      else if (/^[1-4]$/.test(k) && !view.chainPieceId) {
-        const kind = KINDS[Number(k) - 1];
-        const p = view.pieces.find(x => x.side === view.toMove && x.kind === kind);
+      if (k === 'escape' && !view.pending) setSelectedId(null);
+      else if (k === 'e' && view.pending) dispatch({ type: 'END_TURN' });
+      else if (/^[1-4]$/.test(k) && !view.pending) {
+        const type = TYPES[Number(k) - 1];
+        const p = view.pieces.find(x => x.side === view.toMove && x.type === type);
         if (p) setSelectedId(p.id);
       }
     };
@@ -151,7 +151,7 @@ const DejarikGameLayout: React.FC<Props> = ({ onExit, onOpenRules }) => {
       <SetupScreen
         eyebrow="Dejarik · holo-board"
         title="Activate the holo-board"
-        lead="Four creatures a side on a round board. On your turn, move one creature or attack with it. A capture can chain into another. Capture every enemy creature to win."
+        lead="Four creatures a side on a round board: a Brute, a Predator, a Scout and a Guardian. On your turn, move one piece or attack with it. Attacks can chain. Take every opposing piece to win."
         accent="#7fd8ff"
         footer={(
           <>
@@ -184,17 +184,21 @@ const DejarikGameLayout: React.FC<Props> = ({ onExit, onOpenRules }) => {
 
   const toMove = view.players[view.toMove];
   const selectedPiece = view.pieces.find(p => p.id === activeId);
-  const chartKind: CreatureKind = selectedPiece?.kind ?? chartPick;
+  const chartKind: PieceType = selectedPiece?.type ?? chartPick;
   const setChartKind = setChartPick;
   const prompt = view.over
     ? 'Game over'
     : !humanTurn
       ? null
-      : view.chainPieceId
-        ? 'Chain capture: take another creature or end your turn'
-        : selectedPiece
-          ? `${CREATURES[selectedPiece.kind].name}: pick a green tile to move or a red one to attack`
-          : 'Select one of your creatures';
+      : view.pending?.chain
+        ? 'Chain attack: take another piece or end your turn'
+        : view.pending?.canAttack
+          ? 'Your Scout may attack now, or end your turn'
+          : view.pending?.canMove
+            ? 'Your Scout may move now, or end your turn'
+            : selectedPiece
+              ? `${creatureName(selectedPiece.side, selectedPiece.type)} (${TYPE_INFO[selectedPiece.type].name}): green to move, red to attack`
+              : 'Select one of your creatures';
 
   const playerRow = (side: Side) => {
     const slot = view.players[side];
@@ -208,12 +212,12 @@ const DejarikGameLayout: React.FC<Props> = ({ onExit, onOpenRules }) => {
         <div className="dj-player-body">
           <Text weight="semibold">{slot.name}{slot.isAI ? ` · ${rankFor(slot.difficulty ?? 'medium').title}` : ''}</Text>
           <div className="dj-roster" aria-label={`${alive.length} creatures left`}>
-            {KINDS.map(kind => {
-              const live = alive.some(p => p.kind === kind);
-              return <span key={kind} className={live ? '' : 'dj-gone'}><CreatureIcon kind={kind} color={TEAM_COLOR[side]} size="1.6em" title={`${CREATURES[kind].name}${live ? '' : ' (captured)'}`} /></span>;
+            {TYPES.map(type => {
+              const live = alive.some(p => p.type === type);
+              return <span key={type} className={live ? '' : 'dj-gone'}><CreatureIcon kind={TEAM[side][type].id} color={TEAM_COLOR[side]} size="1.6em" title={`${creatureName(side, type)}${live ? '' : ' (taken)'}`} /></span>;
             })}
           </div>
-          {counter > 0 && !view.over && <Text size={200} className="dj-warn">Last creature: {LAST_PIECE_TURNS - counter} turn{LAST_PIECE_TURNS - counter === 1 ? '' : 's'} left to capture</Text>}
+          {counter > 0 && !view.over && <Text size={200} className="dj-warn">Sudden death: {LAST_PIECE_TURNS - counter} turn{LAST_PIECE_TURNS - counter === 1 ? '' : 's'} left to take a piece</Text>}
         </div>
         {active && !slot.isAI && mode === 'ai' && <span className="dj-turn-tag">Your turn</span>}
         {active && (slot.isAI || mode === 'local') && <span className="dj-turn-tag">{slot.isAI ? <><ThinkingIcon /> thinking</> : 'To move'}</span>}
@@ -255,28 +259,30 @@ const DejarikGameLayout: React.FC<Props> = ({ onExit, onOpenRules }) => {
                   {prompt
                     ? <Text>{mode === 'local' && humanTurn ? `${toMove.name}: ` : ''}{prompt}</Text>
                     : <Text><ThinkingIcon /> {toMove.name} is deciding…</Text>}
-                  {view.chainPieceId && humanTurn && <Button appearance="primary" onClick={() => dispatch({ type: 'END_TURN' })}>End turn (E)</Button>}
+                  {view.pending && humanTurn && <Button appearance="primary" onClick={() => dispatch({ type: 'END_TURN' })}>End turn (E)</Button>}
                 </div>
               </div>
 
               <div className="dj-panel dj-chart" aria-label="Creature chart">
                 <div className="dj-chart-grid">
-                  {KINDS.map((kind, i) => (
+                  {TYPES.map((type, i) => (
                     <button
-                      key={kind}
+                      key={type}
                       type="button"
-                      className={`dj-chart-chip${chartKind === kind ? ' dj-chart-chip--on' : ''}`}
-                      onClick={() => setChartKind(kind)}
-                      aria-pressed={chartKind === kind}
+                      className={`dj-chart-chip${chartKind === type ? ' dj-chart-chip--on' : ''}`}
+                      onClick={() => setChartKind(type)}
+                      aria-pressed={chartKind === type}
                     >
-                      <CreatureIcon kind={kind} color="#9fe8ff" size="1.8em" />
-                      <span>{i + 1}. {CREATURES[kind].name}</span>
+                      <CreatureIcon kind={TEAM.blue[type].id} color={TEAM_COLOR.blue} size="1.6em" />
+                      <CreatureIcon kind={TEAM.red[type].id} color={TEAM_COLOR.red} size="1.6em" />
+                      <span>{i + 1}. {TYPE_INFO[type].name}</span>
                     </button>
                   ))}
                 </div>
                 <div className="dj-chart-detail">
-                  <Text size={200} block><strong>Move:</strong> {CREATURES[chartKind].move}</Text>
-                  <Text size={200} block><strong>Attack:</strong> {CREATURES[chartKind].attack}</Text>
+                  <Text size={200} block><strong>{TEAM.blue[chartKind].name} / {TEAM.red[chartKind].name}</strong></Text>
+                  <Text size={200} block><strong>Move:</strong> {TYPE_INFO[chartKind].move}</Text>
+                  <Text size={200} block><strong>Attack:</strong> {TYPE_INFO[chartKind].attack}</Text>
                 </div>
               </div>
 

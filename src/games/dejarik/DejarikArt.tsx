@@ -3,7 +3,7 @@
 // These are our own stylised silhouettes, not likenesses of any film prop.
 
 import React from 'react';
-import type { CreatureKind } from './board';
+import type { CreatureId } from './board';
 
 const Ghhhk: React.FC = () => (
   <g>
@@ -53,10 +53,60 @@ const Strider: React.FC = () => (
   </g>
 );
 
-const ART: Record<CreatureKind, React.FC> = { ghhhk: Ghhhk, houjix: Houjix, savrip: Savrip, strider: Strider };
+const Ngok: React.FC = () => (
+  <g>
+    {/* Prowling quadruped with a swept-back crest and a whip tail */}
+    <path d="M-12 2 C-12 -4 -4 -6 4 -5 C9 -4 12 -2 12 2 C10 5 -8 6 -12 2 Z" />
+    <path d="M10 -3 C12 -8 15 -9 17 -7 C18 -5 16 -2 12 -1 Z" />
+    <path d="M12 -8 L8 -14 L13 -10 L11 -16 L15 -9" fill="none" strokeWidth="1.4" />
+    <path d="M-12 1 C-16 -2 -18 -6 -16 -11" fill="none" strokeWidth="1.8" />
+    <path d="M-9 4 L-11 14 M-4 5 L-4 14 M5 5 L5 14 M9 4 L11 14" fill="none" strokeWidth="2.4" />
+    <circle cx="15" cy="-6" r="0.9" fill="var(--dj-eye, #fff)" stroke="none" />
+  </g>
+);
+
+const Monnok: React.FC = () => (
+  <g>
+    {/* Squat, heavy-browed guardian with curled horns and a wide stance */}
+    <path d="M-13 8 C-15 -4 -8 -10 0 -10 C8 -10 15 -4 13 8 Z" />
+    <path d="M-7 -9 C-12 -14 -14 -9 -11 -6 M7 -9 C12 -14 14 -9 11 -6" fill="none" strokeWidth="2.2" />
+    <path d="M-5 -4 h3 M2 -4 h3" stroke="var(--dj-eye, #fff)" strokeWidth="1.3" />
+    <path d="M-4 2 L-2 4 L0 2 L2 4 L4 2" fill="none" stroke="var(--dj-eye, #fff)" strokeWidth="0.8" opacity="0.8" />
+    <path d="M-10 8 L-12 15 M-4 8 L-4 15 M4 8 L4 15 M10 8 L12 15" fill="none" strokeWidth="2.8" />
+  </g>
+);
+
+const Klorslug: React.FC = () => (
+  <g>
+    {/* Segmented slug rearing up, with grasping forelimbs */}
+    <path d="M-16 14 C-16 8 -10 6 -4 6 C2 6 4 2 3 -4 C2 -10 6 -14 10 -13 C14 -12 15 -8 13 -4 C11 2 10 8 6 12 C3 15 -8 15 -16 14 Z" />
+    <path d="M-12 8 L-11 14 M-6 7 L-6 14 M0 6 L1 13" stroke="#000" strokeOpacity="0.35" strokeWidth="0.9" />
+    <path d="M5 -4 C1 -4 -1 -2 -2 1 M6 0 C2 1 0 3 0 5" fill="none" strokeWidth="1.6" />
+    <path d="M8 -13 L6 -17 M12 -13 L13 -17" fill="none" strokeWidth="1.2" />
+    <circle cx="9" cy="-9" r="1" fill="var(--dj-eye, #fff)" stroke="none" />
+    <circle cx="12.5" cy="-9" r="1" fill="var(--dj-eye, #fff)" stroke="none" />
+  </g>
+);
+
+const Molator: React.FC = () => (
+  <g>
+    {/* Hulking tusked beast on thick legs, head low and armoured */}
+    <path d="M-13 6 C-14 -4 -6 -9 2 -9 C8 -9 12 -6 12 0 L12 6 Z" />
+    <path d="M9 -6 C14 -8 18 -5 17 0 C16 3 12 4 9 2 Z" />
+    <path d="M14 2 C16 5 18 5 19 3 M12 3 C13 7 15 8 17 7" fill="none" strokeWidth="1.4" />
+    <path d="M-8 -8 L-6 -12 L-3 -9 L0 -13 L3 -9 L6 -12 L7 -8" opacity="0.9" />
+    <path d="M-10 6 L-10 15 M-3 6 L-3 15 M4 6 L4 15 M10 6 L10 15" fill="none" strokeWidth="3.4" />
+    <circle cx="14" cy="-3" r="0.9" fill="var(--dj-eye, #fff)" stroke="none" />
+  </g>
+);
+
+const ART: Record<CreatureId, React.FC> = {
+  ghhhk: Ghhhk, houjix: Houjix, savrip: Savrip, strider: Strider,
+  ngok: Ngok, monnok: Monnok, klorslug: Klorslug, molator: Molator,
+};
 
 /** Creature glyph as SVG children (no wrapper), for use inside the board. */
-export const CreatureGlyph: React.FC<{ kind: CreatureKind }> = ({ kind }) => {
+export const CreatureGlyph: React.FC<{ kind: CreatureId }> = ({ kind }) => {
   const Art = ART[kind];
   return (
     <g fill="currentColor" stroke="currentColor" strokeWidth="0.6" strokeLinecap="round">
@@ -66,7 +116,7 @@ export const CreatureGlyph: React.FC<{ kind: CreatureKind }> = ({ kind }) => {
 };
 
 /** Standalone creature icon for panels and the rules chart. */
-export const CreatureIcon: React.FC<{ kind: CreatureKind; color: string; size?: string; title?: string }> = ({ kind, color, size = '2.2em', title }) => (
+export const CreatureIcon: React.FC<{ kind: CreatureId; color: string; size?: string; title?: string }> = ({ kind, color, size = '2.2em', title }) => (
   <svg viewBox="-21 -21 42 42" width={size} height={size} style={{ color, flexShrink: 0, filter: `drop-shadow(0 0 4px ${color})` }} role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
     <CreatureGlyph kind={kind} />
   </svg>

@@ -1,8 +1,8 @@
 import React from 'react';
 import { Body1, Button, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text, Title1, Title3, makeStyles, tokens } from '@fluentui/react-components';
-import { CREATURES, KINDS } from './board';
+import { TEAM, TYPES, TYPE_INFO } from './board';
 import { LAST_PIECE_TURNS, QUIET_LIMIT } from './core';
-import { CreatureIcon } from './DejarikArt';
+import { CreatureIcon, TEAM_COLOR } from './DejarikArt';
 
 interface DejarikRulesProps {
   onBack: () => void;
@@ -23,7 +23,8 @@ const useStyles = makeStyles({
   section: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
   list: { margin: 0, paddingLeft: '1.4em', display: 'flex', flexDirection: 'column', gap: '4px' },
   actions: { display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
-  name: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS },
+  name: { display: 'flex', alignItems: 'center', gap: '6px' },
+  creatures: { display: 'flex', flexDirection: 'column', gap: '4px' },
 });
 
 const DejarikRules: React.FC<DejarikRulesProps> = ({ onBack, onPlay, embedded = false }) => {
@@ -38,60 +39,67 @@ const DejarikRules: React.FC<DejarikRulesProps> = ({ onBack, onPlay, embedded = 
       )}
       {!embedded && <Title1>Dejarik rules</Title1>}
       <Body1>
-        A two-player strategy game on a round holo-board. These rules follow the instruction sheet that comes with the
-        Galaxy's Edge Dejarik board game. The sheet's creature chart was not available, so the moves and attacks below are our own.
+        A two-player strategy game on a round holo-board, played with the Galaxy's Edge rules (June 2019). Take every one of your opponent's pieces to win.
       </Body1>
 
       <section className={styles.section}>
         <Title3>The board</Title3>
         <ul className={styles.list}>
-          <li>Three circles. The middle and outer circles have 12 tiles each.</li>
-          <li>The centre circle, split into four tiles, is the projector. Nothing can stand on it or move across it.</li>
-          <li>Each side has 4 creatures on coloured bases: Blue starts on the outer tiles at the bottom and Red on the outer tiles at the top.</li>
-          <li><strong>Orthogonal</strong> means the next tile round the same circle, or the tile straight across on the other circle. <strong>Diagonal</strong> means the other circle, one tile to either side.</li>
+          <li>25 spaces in three rings called <strong>Orbits</strong>: the Outer Orbit (12 spaces), the Middle Orbit (12) and the centre space, called <strong>The Dejarik</strong>. No piece may ever move into The Dejarik.</li>
+          <li>12 <strong>Rays</strong> run straight across the board. Moving "in Ray" goes in or out along one; moving "in Orbit" goes round a ring.</li>
+          <li><strong>Orthogonal</strong>: one space in Orbit or in Ray. <strong>Diagonal</strong>: the other Orbit, one Ray to either side.</li>
+          <li>Each player has 4 pieces: Blue starts on the Outer Orbit at the bottom, Red at the top. The youngest player goes first; the app lets you choose.</li>
         </ul>
       </section>
 
       <section className={styles.section}>
         <Title3>Your turn</Title3>
         <ul className={styles.list}>
-          <li>Pick one creature and either <strong>move</strong> it or <strong>attack</strong> with it. You must always act.</li>
-          <li>Moves go through empty tiles only, and only one creature can stand on a tile.</li>
-          <li>Ghhhk and Houjix move exactly 2 tiles, so they can step off their tile and straight back.</li>
-          <li>An attack takes an enemy creature inside the attacker's attack zone. The attacker moves onto that tile.</li>
-          <li><strong>Chain attacks:</strong> if another enemy is in the attacker's zone from its new tile, you may take it too, and keep going. You can also stop and end your turn.</li>
+          <li>Make one action with one piece: <strong>Move</strong> or <strong>Attack</strong>. You must act.</li>
+          <li>A move must use the piece's full Movement, and never ends on an occupied space.</li>
+          <li>An attack takes an opposing piece in the attacker's Attack Range: the attacker moves onto its space.</li>
+          <li><strong>Chain attacks:</strong> after an attack, if another opposing piece is in the same attacker's range, it may attack again for free, as many times as that holds. You may also stop.</li>
+          <li>The <strong>Scout</strong> can attack before or after moving in the same turn, but only attacks once.</li>
         </ul>
       </section>
 
       <section className={styles.section}>
-        <Title3>Creature chart</Title3>
-        <Table size="small" aria-label="Creature chart">
+        <Title3>Ability chart</Title3>
+        <Table size="small" aria-label="Ability chart">
           <TableHeader>
             <TableRow>
-              <TableHeaderCell>Creature</TableHeaderCell>
-              <TableHeaderCell>Move</TableHeaderCell>
-              <TableHeaderCell>Attack</TableHeaderCell>
+              <TableHeaderCell>Type</TableHeaderCell>
+              <TableHeaderCell>Teams</TableHeaderCell>
+              <TableHeaderCell>Movement</TableHeaderCell>
+              <TableHeaderCell>Attack range</TableHeaderCell>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {KINDS.map(kind => (
-              <TableRow key={kind}>
-                <TableCell><span className={styles.name}><CreatureIcon kind={kind} color="#5cc8ff" size="2em" /> {CREATURES[kind].name}</span></TableCell>
-                <TableCell>{CREATURES[kind].move}</TableCell>
-                <TableCell>{CREATURES[kind].attack}</TableCell>
+            {TYPES.map(type => (
+              <TableRow key={type}>
+                <TableCell><strong>{TYPE_INFO[type].name}</strong></TableCell>
+                <TableCell>
+                  <span className={styles.creatures}>
+                    {(['blue', 'red'] as const).map(side => (
+                      <span key={side} className={styles.name}><CreatureIcon kind={TEAM[side][type].id} color={TEAM_COLOR[side]} size="1.8em" /> {TEAM[side][type].name}</span>
+                    ))}
+                  </span>
+                </TableCell>
+                <TableCell>{TYPE_INFO[type].move}</TableCell>
+                <TableCell>{TYPE_INFO[type].attack}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
-        <Text size={200}>In the game, select a creature to see its moves in green and the enemies it can attack in red. "Show danger" hatches every tile the opponent can attack.</Text>
+        <Text size={200}>In the game, select a piece to see its moves in green and the pieces it can attack in red. "Show danger" hatches every space the opponent could attack.</Text>
       </section>
 
       <section className={styles.section}>
         <Title3>Winning</Title3>
         <ul className={styles.list}>
-          <li>Capture all of your opponent's creatures.</li>
-          <li>If you are down to one creature and it fails to capture within {LAST_PIECE_TURNS} of your turns, you lose. Each capture resets the count.</li>
-          <li>House rules for this app: if {QUIET_LIMIT} turns in a row pass with no capture, the game is a draw. A player with no legal move passes.</li>
+          <li>Take all of your opponent's pieces.</li>
+          <li><strong>Sudden death:</strong> if you have only one piece left and fail to take an opposing piece within {LAST_PIECE_TURNS} turns, you lose. Each piece you take resets the count.</li>
+          <li>App house rules: {QUIET_LIMIT} turns in a row with no piece taken is a draw, and a player with no legal action passes.</li>
         </ul>
       </section>
     </div>
