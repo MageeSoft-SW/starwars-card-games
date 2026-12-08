@@ -105,7 +105,9 @@
 .dj-tile { cursor: default; transition: fill-opacity 150ms ease; }
 .dj-tile--act { cursor: pointer; }
 .dj-tile--act:hover { fill-opacity: 1; }
-.dj-tile:focus-visible { outline: none; stroke: #fff; stroke-width: 1.4; }
+/* Spaces are focusable for keyboard play: no browser box, just a bright edge when tabbing */
+.dj-tile:focus { outline: none; }
+.dj-tile:focus-visible { stroke: #fff; stroke-width: 1.4; }
 
 .dj-piece { transition: transform 420ms cubic-bezier(.2, .8, .2, 1); cursor: default; }
 .dj-piece--mine { cursor: pointer; }
