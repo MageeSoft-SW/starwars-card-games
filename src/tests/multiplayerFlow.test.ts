@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { multiplayerInitialState } from '../contexts/multiplayerState';
 import { PazaakGame } from '../games/pazaak/gameLogic';
 

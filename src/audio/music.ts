@@ -1,5 +1,6 @@
 // Background music controller: one shared <audio> element with persisted on/off + volume.
 // Browsers block autoplay, so if music is enabled it starts on the first user interaction.
+import musicUrl from '../assets/card_background_music.mp3';
 
 export interface MusicState {
   enabled: boolean;
@@ -28,8 +29,7 @@ class MusicController {
 
   constructor() {
     if (typeof window === 'undefined') return;
-    const base = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '/');
-    const audio = new Audio(`${base}card_background_music.mp3`);
+    const audio = new Audio(musicUrl);
     audio.loop = true;
     audio.preload = 'auto';
     audio.volume = this.state.volume;

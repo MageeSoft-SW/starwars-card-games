@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { PazaakGame } from '../games/pazaak/gameLogic';
 import { PazaakAI } from '../games/pazaak/aiLogic';
 import type { PazaakCard, SideCard, GameState } from '../games/pazaak/types';
@@ -215,7 +215,7 @@ describe('Pazaak engine rules', () => {
     game.startNextRound();
     const st = game.getState();
     expect(st.startingPlayerId).not.toBe(firstStarter);
-    expect(st.players[st.currentPlayerIndex].id).toBe(st.startingPlayerId);
+    expect(st.startingPlayerId).toBe(st.players[st.currentPlayerIndex].id);
   });
 
   it('match ends when a player wins 3 sets; forfeit concedes the match', () => {

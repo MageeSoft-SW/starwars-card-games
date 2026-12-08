@@ -5,7 +5,7 @@ This plan implements the canonical ruleset in [corellian-spike-rules.md](./corel
 - an AI class with `getDifficultySettings` (`aiLogic.ts`)
 - a single `types.ts`
 - a `*GameLayout.tsx` plus `*Rules.tsx`
-- vitest tests in `src/tests/`
+- bun:test tests in `src/tests/`
 - host-authoritative peer-to-peer sync (`src/utils/multiplayerGame.ts`)
 
 **Two deliberate departures from Pazaak:**

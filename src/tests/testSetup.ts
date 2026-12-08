@@ -1,4 +1,4 @@
-// Vitest test setup: provide minimal browser API shims used by game code.
+// bun test preload (see bunfig.toml): provide minimal browser API shims used by game code.
 class AudioMock {
   src: string;
   preload: string = 'auto';
@@ -16,6 +16,5 @@ class AudioMock {
   load() { /* no-op */ }
   dispatchEvent() { return true; }
 }
-// @ts-expect-error - augment Node global with Audio for tests
-(global as unknown as { Audio: typeof AudioMock }).Audio = AudioMock;
+(globalThis as unknown as { Audio: typeof AudioMock }).Audio = AudioMock;
 export {};

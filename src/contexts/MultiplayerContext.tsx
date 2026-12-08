@@ -641,7 +641,6 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
   );
 };
 
-// eslint-disable-next-line
 export const useMultiplayer = (): MultiplayerContextValue => {
   const context = useContext(MultiplayerContext);
   if (!context) {

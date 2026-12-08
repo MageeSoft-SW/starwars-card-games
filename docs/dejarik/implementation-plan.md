@@ -4,7 +4,7 @@ This plan implements the "Holo-Ring v1" ruleset in [rules.md](./rules.md) (§ nu
 - a **pure reducer** `applyAction(state, action) → state`
 - the **mulberry32 RNG state stored inside the game state**
 - a thin class wrapper for the UI
-- vitest tests in `src/tests/`
+- bun:test tests in `src/tests/`
 - host-authoritative peer-to-peer play over the existing peerjs transport
 
 **Differences from Sabacc:**
@@ -25,7 +25,7 @@ src/games/dejarik/
   hash.ts         position key (repetition) + Zobrist hash for the AI
   gameLogic.ts    DejarikGame wrapper (same calling style as SabaccGame/PazaakGame)
   aiLogic.ts      DejarikAI: difficulty settings, evaluate(), search()
-  ai.worker.ts    runs search off the main thread (Vite `?worker` import)
+  ai.worker.ts    runs search off the main thread (Bun bundles `new Worker(new URL(...))`)
   DejarikGameLayout.tsx, DejarikBoard.tsx, DejarikHud.tsx, DejarikRules.tsx
 src/tests/dejarikBoard.test.ts, dejarikCombat.test.ts, dejarikEngine.test.ts, dejarikAI.test.ts
 src/utils/multiplayerDejarik.ts  (M7)

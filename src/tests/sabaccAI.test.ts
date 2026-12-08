@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { SabaccAI } from '../games/sabacc/aiLogic';
 import { applyAction, createInitialState, toPlayerView } from '../games/sabacc/engine';
 import { SabaccGame } from '../games/sabacc/gameLogic';
@@ -68,5 +68,5 @@ describe('Sabacc AI', () => {
       });
     }
     expect(hardCredits).toBeGreaterThan(easyCredits);
-  });
+  }, 30_000); // simulates 12 full matches
 });
