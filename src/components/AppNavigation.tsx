@@ -71,6 +71,7 @@ const AppNavigation: React.FC<AppNavigationProps> = ({ route, onNavigate }) => {
         <NavCategoryItem icon={<Games24Regular />}>Dejarik</NavCategoryItem>
         <NavSubItemGroup>
           <NavSubItem value="dejarik">Play</NavSubItem>
+          <NavSubItem value="dejarik-multiplayer">Multiplayer</NavSubItem>
           <NavSubItem value="dejarik-rules">Rules</NavSubItem>
         </NavSubItemGroup>
       </NavCategory>

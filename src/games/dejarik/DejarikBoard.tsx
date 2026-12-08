@@ -15,11 +15,13 @@ export interface DejarikBoardProps {
   /** Pieces the viewer may select */
   selectable: (piece: DejarikPiece) => boolean;
   onSpace: (space: number) => void;
+  /** Turn the board half a turn so Red sits at the bottom (online Red player) */
+  flipped?: boolean;
 }
 
 const SPACE_IDS = Array.from({ length: SPACES }, (_, s) => s);
 
-export const DejarikBoard: React.FC<DejarikBoardProps> = ({ state, selectedId, moves, attacks, danger, selectable, onSpace }) => {
+export const DejarikBoard: React.FC<DejarikBoardProps> = ({ state, selectedId, moves, attacks, danger, selectable, onSpace, flipped = false }) => {
   const uid = useId().replace(/:/g, '');
   const occupant = new Map(state.pieces.map(p => [p.space, p]));
   const startSide = (s: number): Side | null => {
@@ -69,6 +71,7 @@ export const DejarikBoard: React.FC<DejarikBoardProps> = ({ state, selectedId, m
       <circle r="102" fill="#02060b" stroke="rgba(127, 216, 255, 0.25)" strokeWidth="1" />
       <circle r={RADII.outer + 2} fill={`url(#${uid}-glass)`} stroke="rgba(127, 216, 255, 0.5)" strokeWidth="0.8" />
 
+      <g transform={flipped ? 'rotate(180)' : undefined}>
       {/* Tiles */}
       {SPACE_IDS.map(s => {
         const dark = (orbitOf(s) + rayOf(s)) % 2 === 0;
@@ -105,9 +108,12 @@ export const DejarikBoard: React.FC<DejarikBoardProps> = ({ state, selectedId, m
       <circle r={RADII.centre} fill={`url(#${uid}-core)`} stroke="rgba(127, 216, 255, 0.6)" strokeWidth="0.8" pointerEvents="none" />
       <circle r="5" fill="#bff1ff" opacity="0.7" filter={`url(#${uid}-glow)`} className="dj-core" pointerEvents="none" />
 
-      {/* Pieces */}
+      </g>
+
+      {/* Pieces (placed upright even when the board is turned) */}
       {state.pieces.map(p => {
-        const { x, y } = spaceCentre(p.space);
+        const c = spaceCentre(p.space);
+        const [x, y] = flipped ? [-c.x, -c.y] : [c.x, c.y];
         const scale = orbitOf(p.space) === 0 ? 0.78 : 1;
         const color = TEAM_COLOR[p.side];
         const selected = p.id === selectedId;

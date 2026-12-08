@@ -237,3 +237,16 @@ describe('Dejarik AI', () => {
     expect(hardWins).toBeGreaterThan(easyWins);
   }, 300_000);
 });
+
+describe('Dejarik online', () => {
+  test('the guest may only act for Red, on Red\'s turn', async () => {
+    const { guestMayAct } = await import('../games/dejarik/online');
+    const s = createInitialState(PLAYERS, 'blue');
+    expect(guestMayAct(s, { type: 'MOVE', pieceId: 'red-scout', to: O(7) })).toBeNull(); // Blue's turn
+    expect(guestMayAct(s, { type: 'RESIGN', side: 'blue' })).toEqual({ type: 'RESIGN', side: 'red' });
+    const red = createInitialState(PLAYERS, 'red');
+    expect(guestMayAct(red, { type: 'MOVE', pieceId: 'blue-scout', to: O(2) })).toBeNull(); // not Red's piece
+    const ok = { type: 'MOVE' as const, pieceId: 'red-scout', to: O(7) };
+    expect(guestMayAct(red, ok)).toEqual(ok);
+  });
+});

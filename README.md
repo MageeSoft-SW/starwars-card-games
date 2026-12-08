@@ -1,6 +1,6 @@
 # Star Wars Card Games
 
-Star Wars inspired card games in the browser: **Pazaak** (vs AI and peer-to-peer multiplayer), **Corellian Spike Sabacc** (vs 1–5 AI opponents, or online with up to 6 players), and **Dejarik**, the holo-board strategy game (vs AI or two players on one screen). Kessel Sabacc is planned.
+Star Wars inspired card games in the browser: **Pazaak** (vs AI and peer-to-peer multiplayer), **Corellian Spike Sabacc** (vs 1–5 AI opponents, or online with up to 6 players), and **Dejarik**, the holo-board strategy game (vs AI, two players on one screen, or online). Kessel Sabacc is planned.
 
 ## Tech stack
 

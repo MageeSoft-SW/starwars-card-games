@@ -235,10 +235,11 @@ const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 <Text className={styles.tileTitle}>Dejarik</Text>
                 <Badge appearance="tint" color="success">Available</Badge>
               </div>
-              <Text className={styles.meta}>1 V 1 · VS AI · SAME SCREEN</Text>
+              <Text className={styles.meta}>1 V 1 · VS AI · SAME SCREEN · ONLINE</Text>
               <Text>The holographic strategy game played on a round board: four creatures a side. Move or attack, chain your captures, and take every enemy creature.</Text>
               <div className={styles.actions}>
                 <Button appearance="primary" icon={<Bot20Regular />} onClick={() => onNavigate('dejarik')}>Play</Button>
+                <Button icon={<Group20Regular />} onClick={() => onNavigate('dejarik-multiplayer')}>Multiplayer</Button>
                 <Button appearance="subtle" icon={<Book20Regular />} onClick={() => onNavigate('dejarik-rules')}>Rules</Button>
               </div>
             </div>
