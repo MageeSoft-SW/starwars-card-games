@@ -18,6 +18,7 @@ import {
 } from '@fluentui/react-components';
 import { tableTheme } from '../../theme/appTheme';
 import {
+  ArrowRight24Regular,
   Bot24Regular,
   Person24Regular,
   Group24Regular,
@@ -31,6 +32,8 @@ import RoundHistory from '../../components/RoundHistory';
 import type { GameState } from './types';
 import ActionLog from '../../components/ActionLog';
 import ResultBanner from '../../components/ResultBanner';
+import { RankPicker, SetupScreen, SetupSection } from '../../components/setup/SetupScreen';
+import { rankFor } from '../../components/setup/ranks';
 import { BustIcon, DroidIcon, ThinkingIcon, VictoryIcon, VoidIcon } from '../../components/icons/GameIcons';
 import { sfx } from '../../audio/sfx';
 import { useNewEntries } from '../../audio/useNewEntries';
@@ -348,6 +351,11 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase300,
     fontWeight: tokens.fontWeightSemibold,
   },
+  setupCta: {
+    minHeight: 'clamp(44px, 3vw, 80px)',
+    paddingInline: 'clamp(20px, 1.8vw, 48px)',
+    fontSize: tokens.fontSizeBase500,
+  },
   actionButton: {
     width: '100%',
     minHeight: 'clamp(36px, 2.6vw, 72px)',
@@ -561,9 +569,11 @@ interface PazaakGameLayoutProps {
   onOpenMultiplayer?: () => void;
   /** Return to the app's main menu. */
   onExit?: () => void;
+  /** Open the Pazaak rules page. */
+  onOpenRules?: () => void;
 }
 
-const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'singleplayer', onExit }) => {
+const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'singleplayer', onExit, onOpenRules }) => {
   const styles = useStyles();
   const multiplayer = useMultiplayer();
   const [game, setGame] = useState<PazaakGame | null>(null);
@@ -644,7 +654,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
   };
 
   const handleStartVsAI = useCallback(() => {
-    const newGame = new PazaakGame(['Player'], difficulty);
+    const newGame = new PazaakGame(['You'], difficulty, rankFor(difficulty).opponentName);
     setGame(newGame);
     setGameState(newGame.getState());
     setGameMode('vsAI');
@@ -899,63 +909,25 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
 
   // Show initial singleplayer menu; allow multiplayer path even before a local game instance exists
   if (gameMode === 'menu' || (gameMode !== 'multiplayer' && !game)) {
+    const rank = rankFor(difficulty);
     return (
-      <div className={styles.gameContainer}>
-        <div className={styles.menuContainer}>
-          <Card>
-            <CardHeader header={<Title3>Pazaak vs AI</Title3>} />
-            <div className={styles.menuCardContent}>
-              <Text className={styles.menuDescription}>
-                Choose how strong the computer plays, then build your side deck.
-              </Text>
-
-              {/* Difficulty Selection */}
-              <div className={styles.difficultySection}>
-                <Text weight="semibold" size={400}>AI Difficulty</Text>
-                <div className={styles.difficultyButtons}>
-                  <Button
-                    appearance={difficulty === 'easy' ? 'primary' : 'secondary'}
-                    size="medium"
-                    onClick={() => setDifficulty('easy')}
-                  >
-                    Easy
-                  </Button>
-                  <Button
-                    appearance={difficulty === 'medium' ? 'primary' : 'secondary'}
-                    size="medium"
-                    onClick={() => setDifficulty('medium')}
-                  >
-                    Medium
-                  </Button>
-                  <Button
-                    appearance={difficulty === 'hard' ? 'primary' : 'secondary'}
-                    size="medium"
-                    onClick={() => setDifficulty('hard')}
-                  >
-                    Hard
-                  </Button>
-                </div>
-                <Text size={200} style={{ marginTop: tokens.spacingVerticalXS, color: tokens.colorNeutralForeground3 }}>
-                  {difficulty === 'easy' && 'AI makes more mistakes and uses fewer side cards'}
-                  {difficulty === 'medium' && 'Balanced AI with good strategic play'}
-                  {difficulty === 'hard' && 'Expert AI with optimal decisions and strategic side card usage'}
-                </Text>
-              </div>
-
-              <div className={styles.menuActions}>
-                <Button
-                  appearance="primary"
-                  size="large"
-                  onClick={handleStartVsAI}
-                  icon={<Bot24Regular />}
-                >
-                  Start game
-                </Button>
-              </div>
-            </div>
-          </Card>
-        </div>
-      </div>
+      <SetupScreen
+        eyebrow="Pazaak · vs AI"
+        title="Choose your opponent"
+        lead="Get closer to 20 than your opponent without going over. First to win 3 rounds takes the match. Pick who you'll face, then build your side deck."
+        footer={(
+          <>
+            <Button appearance="primary" size="large" className={styles.setupCta} onClick={handleStartVsAI} icon={<ArrowRight24Regular />} iconPosition="after">
+              Face {rank.opponentName}
+            </Button>
+            {onOpenRules && <Button size="large" className={styles.setupCta} appearance="subtle" onClick={onOpenRules}>How to play</Button>}
+          </>
+        )}
+      >
+        <SetupSection title="Opponent rank">
+          <RankPicker value={difficulty} onChange={setDifficulty} />
+        </SetupSection>
+      </SetupScreen>
     );
   }
 
@@ -1570,7 +1542,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
             {currentPlayer.id === 'ai-player' && gameState.gamePhase === 'playing' && (
               <div className={styles.aiThinking}>
                 <Text size={300} weight="semibold" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5em' }}>
-                  <DroidIcon /> Computer is thinking <ThinkingIcon />
+                  <DroidIcon /> {aiPlayer?.name ?? 'Opponent'} is thinking <ThinkingIcon />
                 </Text>
               </div>
             )}
@@ -1648,7 +1620,7 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
             {/* Opponent's Side Cards (Hidden/Used) */}
             <div>
               <Text as="p" block className={styles.sectionLabel} style={{ marginBottom: tokens.spacingVerticalS }}>
-                Computer's Hand ({aiPlayer.dealtSideCards.filter(c => !c.isUsed).length}/4 left)
+                {aiPlayer.name}'s hand ({aiPlayer.dealtSideCards.filter(c => !c.isUsed).length}/4 left)
               </Text>
               <div className={styles.opponentSideCards}>
                 {aiPlayer.dealtSideCards && aiPlayer.dealtSideCards.length > 0 ? (

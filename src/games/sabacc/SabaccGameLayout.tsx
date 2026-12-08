@@ -6,14 +6,13 @@ import {
   FluentProvider,
   Slider,
   Text,
-  Title2,
   Title3,
   Tooltip,
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
 import { tableTheme } from '../../theme/appTheme';
-import { Book20Regular, Home20Regular } from '@fluentui/react-icons';
+import { ArrowRight24Regular, Book20Regular, Home20Regular } from '@fluentui/react-icons';
 import {
   CardBack,
   ChipStack,
@@ -25,6 +24,7 @@ import {
   TableSurface,
 } from '../../components/svg';
 import { SabaccGame } from './gameLogic';
+import { OptionPills, RankPicker, SetupScreen, SetupSection } from '../../components/setup/SetupScreen';
 import { GameLog, type LogEntry, type LogTone } from '../../components/GameLog';
 import ResultBanner from '../../components/ResultBanner';
 import {
@@ -237,6 +237,11 @@ const useStyles = makeStyles({
     padding: '2vw',
     boxSizing: 'border-box',
   },
+  setupCta: {
+    minHeight: 'clamp(44px, 3vw, 80px)',
+    paddingInline: 'clamp(20px, 1.8vw, 48px)',
+    fontSize: tokens.fontSizeBase500,
+  },
   setupCard: { width: 'min(720px, 100%)', padding: 'clamp(16px, 1.6vw, 40px)', display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL },
   optionRow: { display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
 });
@@ -349,48 +354,45 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
   // ---------- setup ----------
   if (!game || !view || !me) {
     return (
-      <FluentProvider theme={tableTheme} style={DARK_STYLE}>
-        <div className={styles.root}>
-          <TableSurface accent="#ffcc47" />
-          <div className={styles.setup}>
-            <Card className={styles.setupCard}>
-              <Title2>Corellian Spike Sabacc</Title2>
-              <Text>Get your hand total as close to zero as possible. Three rounds of trading, betting and a spike-dice roll, then the showdown. A total of exactly zero is a Sabacc and also wins the Sabacc pot.</Text>
-              <div>
-                <Text weight="semibold">Opponents</Text>
-                <div className={styles.optionRow}>
-                  {[1, 2, 3, 4, 5].map(n => (
-                    <Button key={n} appearance={opponents === n ? 'primary' : 'secondary'} onClick={() => setOpponents(n)}>{n}</Button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <Text weight="semibold">AI difficulty</Text>
-                <div className={styles.optionRow}>
-                  {(['easy', 'medium', 'hard'] as Difficulty[]).map(d => (
-                    <Button key={d} appearance={difficulty === d ? 'primary' : 'secondary'} onClick={() => setDifficulty(d)}>{d[0].toUpperCase() + d.slice(1)}</Button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <Text weight="semibold">Match length</Text>
-                <div className={styles.optionRow}>
-                  {([5, 10, null] as Array<number | null>).map(n => (
-                    <Button key={String(n)} appearance={handsPerMatch === n ? 'primary' : 'secondary'} onClick={() => setHandsPerMatch(n)}>
-                      {n === null ? 'Until one player has all the credits' : `${n} hands`}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-              <Text size={200}>Everyone starts with 500 credits. Ante 10: each hand you pay 20 into the hand pot and 10 into the Sabacc pot.</Text>
-              <div className={styles.optionRow}>
-                <Button appearance="primary" size="large" onClick={startMatch}>Start match</Button>
-                <Button size="large" icon={<Book20Regular />} onClick={onOpenRules}>Rules</Button>
-              </div>
-            </Card>
-          </div>
-        </div>
-      </FluentProvider>
+      <SetupScreen
+        eyebrow="Corellian Spike Sabacc · vs AI"
+        title="Take a seat at the table"
+        lead="Get your hand total as close to zero as you can. Three rounds of trading, betting and a spike-dice roll, then the showdown. A total of exactly zero is a Sabacc and also wins the Sabacc pot."
+        accent="#ffcc47"
+        footer={(
+          <>
+            <Button appearance="primary" size="large" className={styles.setupCta} onClick={startMatch} icon={<ArrowRight24Regular />} iconPosition="after">
+              Deal me in
+            </Button>
+            <Button size="large" appearance="subtle" className={styles.setupCta} icon={<Book20Regular />} onClick={onOpenRules}>How to play</Button>
+          </>
+        )}
+      >
+        <SetupSection title="Opponent rank">
+          <RankPicker value={difficulty} onChange={setDifficulty} />
+        </SetupSection>
+        <SetupSection title="Players at the table">
+          <OptionPills
+            label="Number of AI opponents"
+            value={opponents}
+            onChange={setOpponents}
+            options={[1, 2, 3, 4, 5].map(n => ({ value: n, label: `${n + 1}`, hint: n === 1 ? 'Heads-up' : `You + ${n}` }))}
+          />
+        </SetupSection>
+        <SetupSection title="Match length">
+          <OptionPills
+            label="Match length"
+            value={handsPerMatch}
+            onChange={setHandsPerMatch}
+            options={[
+              { value: 5, label: '5', hint: 'hands' },
+              { value: 10, label: '10', hint: 'hands' },
+              { value: null, label: 'All in', hint: 'Until one player has every credit' },
+            ]}
+          />
+        </SetupSection>
+        <Text size={300}>Everyone starts with 500 credits. Ante 10: each hand you pay 20 into the hand pot and 10 into the Sabacc pot.</Text>
+      </SetupScreen>
     );
   }
 

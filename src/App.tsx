@@ -24,7 +24,7 @@ import {
   WeatherSunny20Regular,
 } from '@fluentui/react-icons';
 import HomePage from './components/HomePage';
-import SoundSettings from './components/SoundSettings';
+import AudioMenu from './components/AudioMenu';
 import { useThemeMode } from './theme/useThemeMode';
 import type { ThemeMode } from './theme/themeContextValue';
 import PazaakGameLayout from './games/pazaak/PazaakGameLayout';
@@ -33,7 +33,6 @@ import SabaccGameLayout from './games/sabacc/SabaccGameLayout';
 import SabaccRules from './games/sabacc/SabaccRules';
 import MultiplayerSetup from './components/MultiplayerSetup';
 import AppNavigation from './components/AppNavigation';
-import { AudioPlayer } from './components/AudioPlayer';
 import { NotificationProvider } from './components/NotificationSystem';
 import { MultiplayerProvider, useMultiplayer } from './contexts/MultiplayerContext';
 import { SvgDefs } from './components/svg';
@@ -124,7 +123,7 @@ const AppContent = () => {
   const renderRoute = () => {
     switch (route) {
       case 'pazaak':
-        return <PazaakGameLayout onOpenMultiplayer={() => navigate('pazaak-multiplayer')} onExit={goHome} />;
+        return <PazaakGameLayout onOpenMultiplayer={() => navigate('pazaak-multiplayer')} onOpenRules={() => navigate('pazaak-rules')} onExit={goHome} />;
       case 'pazaak-multiplayer':
         return multiplayer.state.gamePhase === 'playing'
           ? <PazaakGameLayout initialMode="multiplayer" onOpenMultiplayer={() => navigate('pazaak-multiplayer')} onExit={goHome} />
@@ -171,8 +170,7 @@ const AppContent = () => {
           </Breadcrumb>
         </div>
         <div className={styles.headerRight}>
-          <AudioPlayer title="Music" autoPlay={true} loop={true} volume={0.3} />
-          <SoundSettings />
+          <AudioMenu />
           <Menu
             checkedValues={{ theme: [mode] }}
             onCheckedValueChange={(_, data) => setMode(data.checkedItems[0] as ThemeMode)}

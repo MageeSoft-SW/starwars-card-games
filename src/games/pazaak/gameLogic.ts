@@ -8,13 +8,13 @@ export class PazaakGame {
   private ai: PazaakAI;
   private isAIGame: boolean;
 
-  constructor(playerNames: string[], aiDifficulty: 'easy' | 'medium' | 'hard' = 'medium') {
+  constructor(playerNames: string[], aiDifficulty: 'easy' | 'medium' | 'hard' = 'medium', aiName = 'Computer') {
     this.ai = new PazaakAI(aiDifficulty);
     this.isAIGame = playerNames.length === 1; // Single player = vs AI
-    this.state = this.initializeGame(playerNames);
+    this.state = this.initializeGame(playerNames, aiName);
   }
 
-  private initializeGame(playerNames: string[]): GameState {
+  private initializeGame(playerNames: string[], aiName = 'Computer'): GameState {
     const players: Player[] = [];
     
     // Add human player(s)
@@ -37,7 +37,7 @@ export class PazaakGame {
     if (this.isAIGame) {
       players.push({
         id: 'ai-player',
-        name: 'Computer',
+        name: aiName,
         hand: [],
         sideCards: this.generateSideDeck(),
         selectedSideCards: [],
