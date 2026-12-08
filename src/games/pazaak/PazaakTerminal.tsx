@@ -3,6 +3,8 @@ import PazaakCardComponent from '../../components/PazaakCard';
 import DualCardSelection from '../../components/DualCardSelection';
 import { CardBack, DeckStack, GameCard } from '../../components/svg';
 import { DroidIcon, ThinkingIcon } from '../../components/icons/GameIcons';
+import { SpeciesAvatar } from '../../components/avatars/SpeciesAvatar';
+import { speciesFor } from '../../components/avatars/roster';
 import type { PazaakCard, Player } from './types';
 import { MAX_BOARD_CARDS, SETS_TO_WIN } from './gameLogic';
 import './terminal.css';
@@ -112,6 +114,7 @@ export const PazaakTerminal: React.FC<PazaakTerminalProps> = ({
           </div>
           <div className="pz-screen pz-plate pz-plate--right">
             {statusChip(opponent)}
+            {opponentIsAI && speciesFor(opponent.name) && <SpeciesAvatar species={speciesFor(opponent.name)!} size="3.2cqw" className="pz-avatar" />}
             <span className="pz-name pz-glow">{opponent.name}</span>
             <span className={`pz-turn-led ${!myTurn && playing ? 'pz-turn-led--on' : ''}`} aria-hidden="true" />
           </div>

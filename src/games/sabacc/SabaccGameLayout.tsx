@@ -14,6 +14,8 @@ import { tableTheme } from '../../theme/appTheme';
 import { ArrowRight24Regular, Book20Regular, Dismiss20Regular, Home20Regular, TextBulletListLtr20Regular } from '@fluentui/react-icons';
 import { FLUID_TYPE, GameCard, SabaccCardFace, TableSurface } from '../../components/svg';
 import { SabaccTable } from './SabaccTable';
+import { useScreenActive } from '../../screenActive';
+import { SABACC_OPPONENTS } from '../../components/avatars/roster';
 import { SabaccGame } from './gameLogic';
 import { OptionPills, RankPicker, SetupScreen, SetupSection } from '../../components/setup/SetupScreen';
 import { GameLog, type LogEntry, type LogTone } from '../../components/GameLog';
@@ -30,8 +32,7 @@ import { describeCard } from './deck';
 import type { Difficulty, SabaccAction, SabaccCard, SabaccState, SeatSetup } from './types';
 
 const HUMAN_ID = 'player-0';
-const SHOWDOWN_CARD_W = 'clamp(40px, 3.4vw, 96px)';
-const AI_NAMES = ['Lando-bot K7', 'Vexa Toll', 'Grakkus Mor', 'Ilo Venn', 'Durga-9'];
+const SHOWDOWN_CARD_W = 'clamp(40px, calc(3.4 * var(--vw)), 96px)';
 const AI_DELAY_MS = 900;
 
 type LogItem = SabaccState['actionHistory'][number];
@@ -72,7 +73,7 @@ const useStyles = makeStyles({
     backgroundColor: '#05090f',
     color: tokens.colorNeutralForeground1,
   },
-  actionButton: { minHeight: 'clamp(34px, 2.4vw, 64px)', fontSize: tokens.fontSizeBase400 },
+  actionButton: { minHeight: 'clamp(34px, calc(2.4 * var(--vw)), 64px)', fontSize: tokens.fontSizeBase400 },
   log: { overflowY: 'auto', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '4px' },
   drawerHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
   overlay: {
@@ -84,23 +85,23 @@ const useStyles = makeStyles({
     justifyContent: 'center',
     backgroundColor: 'rgba(2, 5, 10, 0.72)',
     backdropFilter: 'blur(3px)',
-    padding: '2vw',
+    padding: 'calc(2 * var(--vw))',
   },
   overlayCard: {
-    maxWidth: 'min(1400px, 92vw)',
+    maxWidth: 'min(1400px, calc(92 * var(--vw)))',
     maxHeight: '90%',
     overflowY: 'auto',
-    padding: 'clamp(16px, 1.6vw, 40px)',
+    padding: 'clamp(16px, calc(1.6 * var(--vw)), 40px)',
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalM,
   },
-  entry: { display: 'grid', gridTemplateColumns: 'minmax(120px, 14vw) 1fr auto', alignItems: 'center', gap: tokens.spacingHorizontalL },
+  entry: { display: 'grid', gridTemplateColumns: 'minmax(120px, calc(14 * var(--vw))) 1fr auto', alignItems: 'center', gap: tokens.spacingHorizontalL },
   entryWinner: { backgroundColor: 'rgba(79, 227, 154, 0.12)', borderRadius: tokens.borderRadiusLarge, outline: '1px solid rgba(79, 227, 154, 0.5)' },
   entryCards: { display: 'flex', gap: '6px', flexWrap: 'wrap' },
   setupCta: {
-    minHeight: 'clamp(44px, 3vw, 80px)',
-    paddingInline: 'clamp(20px, 1.8vw, 48px)',
+    minHeight: 'clamp(44px, calc(3 * var(--vw)), 80px)',
+    paddingInline: 'clamp(20px, calc(1.8 * var(--vw)), 48px)',
     fontSize: tokens.fontSizeBase500,
   },
   optionRow: { display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
@@ -110,6 +111,14 @@ interface SabaccGameLayoutProps {
   onExit: () => void;
   onOpenRules: () => void;
 }
+
+/** Log verbs are third person ("Stands"); the human's own lines read "You stand". */
+const logVerb = (action: string, isYou: boolean) => {
+  const lower = action.toLowerCase();
+  if (!isYou) return lower;
+  if (lower === 'out') return 'are out';
+  return lower.replace(/^(\w+?)s\b/, '$1');
+};
 
 const SabaccCard: React.FC<{ card: SabaccCard; width: string; selected?: boolean; onClick?: () => void; disabled?: boolean }> = ({ card, width, selected, onClick, disabled }) => (
   <GameCard width={width} label={describeCard(card)} title={describeCard(card)} interactive={Boolean(onClick)} selected={selected} disabled={disabled} onClick={onClick}>
@@ -127,11 +136,13 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [raiseAmount, setRaiseAmount] = useState(10);
   const [logOpen, setLogOpen] = useState(false);
+  const screenActive = useScreenActive();
 
   const refresh = useCallback((g: SabaccGame) => setView(g.getView(HUMAN_ID)), []);
 
   // ---- Sound: one cue per table-log entry, plus hand results ----
   useNewEntries(view?.actionHistory, e => `${e.ts}|${e.playerId}|${e.action}|${e.detail ?? ''}`, e => {
+    if (!screenActive) return;
     const style = logStyle(e);
     if (e.action === 'Wins the hand' || e.action === 'Wins the hand pot' || e.action === 'Wins the match') {
       if (e.playerId === HUMAN_ID) { sfx.win(); sfx.chips(5); } else sfx.lose();
@@ -142,14 +153,14 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
   const prevTurnRef = React.useRef<string | undefined>(undefined);
   const turnId = view && (view.phase === 'trade' || view.phase === 'bet') ? view.players[view.currentPlayerIndex]?.id : undefined;
   useEffect(() => {
-    if (turnId === HUMAN_ID && prevTurnRef.current && prevTurnRef.current !== HUMAN_ID) sfx.yourTurn();
+    if (screenActive && turnId === HUMAN_ID && prevTurnRef.current && prevTurnRef.current !== HUMAN_ID) sfx.yourTurn();
     prevTurnRef.current = turnId;
-  }, [turnId]);
+  }, [turnId, screenActive]);
 
   const startMatch = () => {
     const seats: SeatSetup[] = [
       { name: 'You', isAI: false },
-      ...Array.from({ length: opponents }, (_, i) => ({ name: AI_NAMES[i], isAI: true, aiDifficulty: difficulty })),
+      ...Array.from({ length: opponents }, (_, i) => ({ name: SABACC_OPPONENTS[i].name, isAI: true, aiDifficulty: difficulty })),
     ];
     const g = new SabaccGame(seats, { handsPerMatch });
     setGame(g);
@@ -159,13 +170,13 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
 
   // Run AI seats on a short delay so their moves are visible
   useEffect(() => {
-    if (!game || !view || !game.isAITurn()) return;
+    if (!game || !view || !screenActive || !game.isAITurn()) return;
     const t = setTimeout(() => {
       game.processAITurn();
       refresh(game);
     }, AI_DELAY_MS);
     return () => clearTimeout(t);
-  }, [game, view, refresh]);
+  }, [game, view, refresh, screenActive]);
 
   const dispatch = useCallback((action: SabaccAction) => {
     if (!game) return;
@@ -178,11 +189,12 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
   const legal = useMemo(() => (view ? legalActions(view, HUMAN_ID) : null), [view]);
   const myTurn = Boolean(view && me && view.players[view.currentPlayerIndex]?.id === HUMAN_ID && (view.phase === 'trade' || view.phase === 'bet'));
   const evaluation = me && me.hand.length ? evaluateHand(me.hand, view!.config) : null;
-    const raiseBounds = legal?.raise ?? null;
+  const raiseBounds = legal?.raise ?? null;
   const clampedRaise = raiseBounds ? Math.min(raiseBounds.max, Math.max(raiseBounds.min, raiseAmount)) : 0;
 
   // Keyboard shortcuts
   useEffect(() => {
+    if (!screenActive) return;
     const onKey = (e: KeyboardEvent) => {
       if (!view || !legal) return;
       if (e.target instanceof HTMLInputElement) return;
@@ -209,7 +221,7 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, legal, myTurn, selectedCardId, me, raiseBounds, clampedRaise, dispatch]);
+  }, [view, legal, myTurn, selectedCardId, me, raiseBounds, clampedRaise, dispatch, screenActive]);
 
   // ---------- setup ----------
   if (!game || !view || !me) {
@@ -275,7 +287,7 @@ const SabaccGameLayout: React.FC<SabaccGameLayoutProps> = ({ onExit, onOpenRules
       label="Table log"
       entries={[...view.actionHistory].reverse().slice(0, 60).map((e, i): LogEntry => {
         const st = logStyle(e);
-        return { key: `${e.ts}-${i}`, icon: st.icon, tone: st.tone, who: e.playerName, text: `${e.action.toLowerCase()} ${e.detail ?? ''}` };
+        return { key: `${e.ts}-${i}`, icon: st.icon, tone: st.tone, who: e.playerName, text: `${logVerb(e.action, e.playerId === HUMAN_ID)} ${e.detail ?? ''}` };
       })}
     />
   );

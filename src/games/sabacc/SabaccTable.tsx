@@ -2,13 +2,15 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Tooltip } from '@fluentui/react-components';
 import { CardBack, ChipStack, DeckStack, GameCard, SabaccCardFace, SpikeDie } from '../../components/svg';
 import { DroidIcon, ThinkingIcon } from '../../components/icons/GameIcons';
+import { SpeciesAvatar } from '../../components/avatars/SpeciesAvatar';
+import { speciesFor } from '../../components/avatars/roster';
 import { describeCard } from './deck';
 import { clampBox, extentAlong, opponentSeats, tableGeometry, type TableGeometry, type Vec } from './tableGeometry';
 import type { HandEvaluation, SabaccCard, SabaccPlayer, SabaccState } from './types';
 import './sabaccTable.css';
 
 // Sizes in table units (`u`, see tableGeometry): kept here so the geometry and CSS agree.
-const OPP_PLATE = { w: 16, h: 5.6 };
+const OPP_PLATE = { w: 19, h: 5.6 };
 const OPP_CARD_W = 4;
 const OPP_CARD_STEP = 2.7;
 const HUMAN_CARD_W = 7.4;
@@ -102,7 +104,7 @@ export const SabaccTable: React.FC<SabaccTableProps> = ({
       const plateH = OPP_PLATE.h * u;
       const plate = clampBox(g, seat.rim, plateW, plateH, 0.3 * u);
       const inward: Vec = { x: -seat.normal.x, y: -seat.normal.y };
-      const cardsAt = add(plate, inward, extentAlong(seat.normal, plateW, plateH) + 0.9 * u + oppCardH / 2);
+      const cardsAt = add(plate, inward, extentAlong(seat.normal, plateW, plateH) + 1.6 * u + oppCardH / 2);
       const isCurrent = current?.id === p.id;
       const shown = revealed.get(p.id);
       const count = shown ? shown.length : p.status === 'active' ? p.handCount : 0;
@@ -113,6 +115,7 @@ export const SabaccTable: React.FC<SabaccTableProps> = ({
       if (tangent.y < -0.01 || (Math.abs(tangent.y) <= 0.01 && tangent.x < 0)) tangent = { x: -tangent.x, y: -tangent.y };
       const betAt = add(cardsAt, tangent, fanW / 2 + 0.8 * u + extentAlong(tangent, BET.w * u, BET.h * u));
       const status = statusLabel(p);
+      const species = p.isAI ? speciesFor(p.name) : undefined;
       return (
         <React.Fragment key={p.id}>
           {isCurrent && <div className="sb-spot" style={at(cardsAt)} aria-hidden="true" />}
@@ -132,12 +135,14 @@ export const SabaccTable: React.FC<SabaccTableProps> = ({
           </div>
           {showBets && p.committedThisPhase > 0 && <BetStack amount={p.committedThisPhase} pos={betAt} u={u} name={p.name} />}
           <div
-            className={`sb-plate ${isCurrent ? 'sb-plate--active' : ''} ${p.status !== 'active' ? 'sb-plate--idle' : ''}`}
+            className={`sb-plate sb-plate--seat ${isCurrent ? 'sb-plate--active' : ''} ${p.status !== 'active' ? 'sb-plate--idle' : ''}`}
             style={at(plate, { width: plateW, height: plateH })}
             aria-label={`${p.name}, ${p.credits} credits${status ? `, ${status}` : ''}${isCurrent ? ', to act' : ''}`}
           >
+            {species && <SpeciesAvatar species={species} size="calc(var(--u) * 4.3)" className="sb-avatar" />}
+            <div className="sb-plate-body">
             <div className="sb-plate-row">
-              {p.isAI && <DroidIcon className="sb-plate-icon" aria-hidden="true" />}
+              {p.isAI && !species && <DroidIcon className="sb-plate-icon" aria-hidden="true" />}
               <span className="sb-plate-name">{p.name}</span>
               {dealerId === p.id && <Tooltip content="Dealer" relationship="label"><span className="sb-dealer">D</span></Tooltip>}
             </div>
@@ -148,6 +153,7 @@ export const SabaccTable: React.FC<SabaccTableProps> = ({
                 : isCurrent
                   ? <span className="sb-plate-action sb-plate-action--live"><ThinkingIcon title="Thinking" /> {view.phase === 'trade' ? 'trading' : 'betting'}</span>
                   : <span className="sb-plate-action" title={p.lastAction}>{p.lastAction ?? ''}</span>}
+            </div>
             </div>
           </div>
         </React.Fragment>

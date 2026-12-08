@@ -142,6 +142,8 @@
 
 .pz-plate--right { justify-content: flex-end; }
 
+.pz-avatar { filter: sepia(0.35) saturate(1.1) drop-shadow(0 0 0.4cqw rgba(255, 170, 60, 0.45)); }
+
 .pz-name {
   font-size: 2.1cqw;
   letter-spacing: 0.12em;

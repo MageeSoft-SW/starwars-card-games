@@ -12,7 +12,7 @@ const useStyles = makeStyles({
   page: {
     maxWidth: '1100px',
     margin: '0 auto',
-    padding: 'clamp(16px, 2vw, 48px)',
+    padding: 'clamp(16px, calc(2 * var(--vw)), 48px)',
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalL,

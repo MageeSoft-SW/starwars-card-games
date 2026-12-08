@@ -32,6 +32,8 @@ import { BustIcon, VictoryIcon, VoidIcon } from '../../components/icons/GameIcon
 import { sfx } from '../../audio/sfx';
 import { useNewEntries } from '../../audio/useNewEntries';
 import { useScreenActive } from '../../screenActive';
+import { SpeciesAvatar } from '../../components/avatars/SpeciesAvatar';
+import { speciesFor } from '../../components/avatars/roster';
 import { FLUID_TYPE, TableSurface } from '../../components/svg';
 
 // Inline style (not className): FluentProvider copies its className onto portal nodes
@@ -909,7 +911,10 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
         footer={(
           <>
             <Button appearance="primary" size="large" className={styles.setupCta} onClick={handleStartVsAI} icon={<ArrowRight24Regular />} iconPosition="after">
-              Face {rank.opponentName}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5em' }}>
+                {speciesFor(rank.opponentName) && <SpeciesAvatar species={speciesFor(rank.opponentName)!} size="1.8em" />}
+                Face {rank.opponentName}
+              </span>
             </Button>
             {onOpenRules && <Button size="large" className={styles.setupCta} appearance="subtle" onClick={onOpenRules}>How to play</Button>}
           </>
