@@ -1,58 +1,63 @@
 # Dejarik: Rules Used by the App
 
-## Source
+The app plays the **Galaxy's Edge rules (June 2019)**, from the instruction sheet sold with the park's Dejarik board game. The project owner supplied it; see also <https://www.youtube.com/watch?v=rGGdn_d6nlI>.
 
-The app follows the instruction sheet that comes with the **Galaxy's Edge Dejarik board game**. The project owner supplied it; our copy is an OCR'd transcription.
+## Board
 
-**What the sheet gives us:**
-- **Board:** a circular board of three concentric circles. The outer and middle circles each have 12 tiles. The centre circle is split into four tiles, and nothing can stand on it or move across it.
-- **Pieces:** 8 creature pieces, 4 per team (Blue base and Red base). Both teams have the same four creatures, with the same moves and attacks.
-- **Turn:** on each turn a player either moves or attacks with one piece. A player must always move.
-- **Ghhhk and Houjix** move 2 tiles in any direction, so they can step off their tile and back again.
-- **Attacking:** an enemy piece inside a piece's attack zone can be taken. The attacker moves onto that tile.
-- **Chain attacks:** after a capture, if another enemy is in the attacker's zone from its new tile, it can take that piece too, chaining the attacks together.
-- **One piece per tile.**
-- **Winning:**
-  - Capture all of your opponent's pieces.
-  - If you are down to one piece and fail to take an opponent's piece within 3 turns, you lose. Each capture resets that count.
+- **Spaces:** 25, in three rings called Orbits:
+  - the Outer Orbit (12 spaces);
+  - the Middle Orbit (12 spaces);
+  - the centre, **The Dejarik** (1 space). Pieces can never move into it.
+- **Rays:** 12. A Ray is a straight line of 5 spaces across the board.
+  - "In Ray" means in or out along one Ray. "In Orbit" means round a ring.
+- **In code:** space id = orbit × 12 + ray. Orbit 0 is the Middle Orbit, orbit 1 the Outer Orbit.
+  - Orthogonal: 1 space in Orbit or 1 space in Ray.
+  - Diagonal: the other Orbit, 1 Ray to either side.
+  - Because the centre is closed, a move in Ray only ever goes between the Middle and Outer Orbits.
+
+## Teams and abilities
+
+The sheet's chart came through as flattened columns. We read it row by row, so each team fields one creature of each type:
+
+| Type | Blue | Red |
+|---|---|---|
+| Brute | Kintan Strider | Mantellian Savrip |
+| Predator | Ng'ok | K'lor'slug |
+| Scout | Houjix | Ghhhk |
+| Guardian | Monnok | Grimtaash the Molator |
+
+This reading puts Houjix and Ghhhk together as the Scouts. That agrees with an earlier version of the sheet, which says they "can move off the start point and back again".
+
+| Type | Movement (must use the full amount) | Attack range |
+|---|---|---|
+| Brute | 1 space orthogonally or diagonally. From the Outer Orbit it may instead move to the opposite end of its Ray, as if going backwards off the board | 1 space orthogonally or diagonally. Cannot attack a piece that has not moved from its starting position |
+| Predator | 2 spaces in Orbit, or 1 space in Ray; can jump over pieces | L-shape: 1 space in Ray, then 2 in Orbit |
+| Scout | 2 spaces in Orbit, or 1 space diagonally; can move off the start point and back again | 1 space in Ray. Can attack before or after moving, but only once |
+| Guardian | L-shape: 1 space in Ray, then 2 in Orbit | 2 spaces in Orbit |
+
+## Play
+
+- On a turn, a player must take one action with one piece: Move or Attack.
+- **Attack:** an opposing piece in range is taken, and the attacker moves onto its space.
+- **Chain attacks:** after an attack, if another opposing piece is in the same attacker's range, it may attack again for free, and keep going while that holds.
+- **Sudden death:** a player with only one piece left who fails to take an opposing piece within 3 turns loses. Each piece taken resets the count.
+- **Winning:** take all of your opponent's pieces.
 - **First player:** the youngest player goes first. The app lets you choose.
 
-**What the sheet does not give us:** the creature chart, with each creature's move and attack, did not survive the transcription. We could not find it published anywhere, so the chart below is our own. If the original chart turns up, only `CREATURES` in `src/games/dejarik/board.ts` needs to change.
+## Interpretations and house rules (not on the sheet)
 
-## Board model
-
-- **Playable tiles:** 24, numbered as ring × 12 + ray. The inner (middle) circle is ring 0 and the outer circle is ring 1. Rays run 0–11 clockwise.
-- **Orthogonal:** the two neighbours on the same ring, plus the tile straight across on the other ring.
-- **Diagonal:** the other ring, one ray to either side.
-- **Adjacent:** orthogonal or diagonal, so every tile has 5 adjacent tiles.
-- **The centre** connects nothing. Inner tiles on opposite sides of it are not neighbours.
-- **Start positions:**
-  - Blue takes outer rays 0–3, at the bottom. Red takes outer rays 6–9, at the top.
-  - Red's layout is Blue's rotated half a turn.
-  - Left to right from Blue's side: Kintan Strider, Ghhhk, Houjix, Mantellian Savrip.
-
-## Creature chart (our design)
-
-| Creature | Move | Attack zone |
-|---|---|---|
-| Ghhhk | Exactly 2 steps through empty adjacent tiles; may end where it started | Orthogonal tiles (3) |
-| Houjix | Exactly 2 steps through empty adjacent tiles; may end where it started | The other ring, 1 or 2 rays to either side (4) |
-| Mantellian Savrip | 1 step to an empty adjacent tile | Every adjacent tile (5) |
-| Kintan Strider | 1 step to an empty adjacent tile | Exactly 2 rays away on either ring, leaping (4) |
-
-## House rules (not on the sheet)
-
-- **Draw:** 60 turns in a row with no capture is a draw.
-- **No legal move:** a player with no legal move passes. If neither player can move, the game is a draw.
-- **Chaining is optional.** The player can end the turn after any capture.
+- **Starting spaces:** Blue takes Outer rays 0–3 at the bottom, Red takes Outer rays 6–9 at the top, and Red's layout is Blue's turned half a turn. Order from ray 0: Guardian, Scout, Brute, Predator.
+- **"Has not moved"** means the piece has never left its starting space. A Scout that steps out and back counts as having moved.
+- **Scout's 2 spaces in Orbit** pass through empty spaces; it does not jump.
+- **Guardian's L-shaped move** jumps like a chess knight, so only the landing space must be empty.
+- **Chaining is optional.** The Scout never chains.
+- **Draw:** 60 turns in a row with no piece taken.
+- **No legal action:** that player passes. If neither player can act, the game is a draw.
 
 ## Implementation
 
-- `src/games/dejarik/board.ts`: topology, the creature chart and SVG geometry.
-- `src/games/dejarik/core.ts`: rules on a compact 24-byte board, shared by the engine and the AI. It covers move and attack generation, whole-turn plays (each prefix of a capture chain is a play) and end-of-turn bookkeeping.
-- `src/games/dejarik/engine.ts`: the reducer used by the UI. It plays a turn step by step, keeps piece ids so pieces can animate, and writes the game log.
-- `src/games/dejarik/aiLogic.ts`: a negamax alpha-beta search over whole turns, using iterative deepening and a capture quiescence search.
-  - Padawan: depth 1, noisy, sometimes plays a random move.
-  - Knight: depth 2.
-  - Master: up to depth 6 within about 0.9 s.
-- `src/tests/dejarik.test.ts`: tests for the topology, movement, chains, the win conditions and the AI.
+- `src/games/dejarik/board.ts`: topology, the ability chart, the teams and SVG geometry.
+- `src/games/dejarik/core.ts`: rules on a compact 24-byte board (with a has-moved bit), shared by the engine and the AI. It generates whole-turn plays (chains; the Scout's move+attack and attack+move) and does end-of-turn bookkeeping.
+- `src/games/dejarik/engine.ts`: the UI reducer. It plays a turn step by step, using a `pending` state for chains and for the Scout's second action.
+- `src/games/dejarik/aiLogic.ts`: a negamax alpha-beta search with iterative deepening and capture quiescence.
+- `src/tests/dejarik.test.ts`: tests for every movement and attack pattern, chains, Scout combinations, sudden death and the AI.

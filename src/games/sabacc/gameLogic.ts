@@ -3,7 +3,7 @@
 import { SabaccAI } from './aiLogic';
 import { newSeed } from './deck';
 import { applyAction, createInitialState, toPlayerView } from './engine';
-import type { SabaccAction, SabaccConfig, SabaccState, SeatSetup } from './types';
+import type { Difficulty, SabaccAction, SabaccConfig, SabaccState, SeatSetup } from './types';
 
 export class SabaccGame {
   private state: SabaccState;
@@ -34,6 +34,18 @@ export class SabaccGame {
   isAITurn(): boolean {
     const p = this.state.players[this.state.currentPlayerIndex];
     return (this.state.phase === 'trade' || this.state.phase === 'bet') && Boolean(p?.isAI) && p.status === 'active';
+  }
+
+  /** Hand a seat to the AI (e.g. an online player disconnected). The seat keeps its id, name and credits. */
+  convertToAI(playerId: string, difficulty: Difficulty = 'medium'): SabaccState {
+    const p = this.state.players.find(x => x.id === playerId);
+    if (!p || p.isAI) return this.state;
+    this.state = {
+      ...this.state,
+      players: this.state.players.map(x => (x.id === playerId ? { ...x, isAI: true, aiDifficulty: difficulty } : x)),
+    };
+    this.ais.set(playerId, new SabaccAI(difficulty));
+    return this.state;
   }
 
   /** One AI step, decided from that AI's redacted view. */

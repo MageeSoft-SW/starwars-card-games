@@ -1,10 +1,10 @@
-// Dejarik AI: negamax with alpha-beta over whole turns (a move, or a capture chain), with a short
+// Dejarik AI: negamax with alpha-beta over whole turns (a move, a capture chain, or a Scout's move and attack), with a short
 // capture-only quiescence search at the leaves. Difficulty sets the depth, the time budget and how
 // often it plays a loose move.
 
-import { RAYS, SPACES, rayOf, ringOf } from './board';
+import { RAYS, SPACES, orbitOf, rayOf } from './board';
 import {
-  applyPlayToBoard, finishTurn, generatePlays, infoOf, sideOf,
+  applyPlayToBoard, attackTargets, finishTurn, generatePlays, infoOf, isCapture, sideOf,
   type Board, type Play, type SideIdx, type TurnCounters,
 } from './core';
 import type { Difficulty } from '../../components/setup/ranks';
@@ -22,7 +22,7 @@ interface Node extends TurnCounters { board: Board; toMove: SideIdx }
 
 const ringDistance = (a: number, b: number) => {
   const d = Math.abs(rayOf(a) - rayOf(b)) % RAYS;
-  return Math.min(d, RAYS - d) + Math.abs(ringOf(a) - ringOf(b));
+  return Math.min(d, RAYS - d) + Math.abs(orbitOf(a) - orbitOf(b));
 };
 
 /** Static score from the point of view of the side to move. */
@@ -40,11 +40,8 @@ function evaluate(n: Node): number {
     const sign = sideOf(c) === me ? 1 : -1;
     material += sign * info.value * 100;
     (sign > 0 ? mine : theirs).push(s);
-    // Zone control: enemies inside this piece's attack zone
-    for (const t of info.zone[s]) {
-      const v = n.board[t];
-      if (v && sideOf(v) !== sideOf(c)) threat += sign * (sideOf(c) === me ? 0.35 : 0.15) * infoOf(v).value * 100;
-    }
+    // Enemies this piece could take next
+    for (const t of attackTargets(n.board, s)) threat += sign * (sign > 0 ? 0.35 : 0.15) * infoOf(n.board[t]).value * 100;
   }
   // The side ahead wants contact; the side behind wants distance
   let closeness = 0;
@@ -57,7 +54,7 @@ function evaluate(n: Node): number {
 
 function play(n: Node, p: Play): { node: Node; terminal: number | null } {
   const board = applyPlayToBoard(n.board, p);
-  const r = finishTurn(board, n.toMove, p.capture, n);
+  const r = finishTurn(board, n.toMove, isCapture(p), n);
   const node: Node = { board, toMove: (1 - n.toMove) as SideIdx, lastPiece: r.lastPiece, quiet: r.quiet };
   if (!r.outcome) return { node, terminal: null };
   // Score from the point of view of the player who just moved
@@ -67,7 +64,7 @@ function play(n: Node, p: Play): { node: Node; terminal: number | null } {
 
 /** Captures first (biggest haul first), then quiet moves. */
 function ordered(board: Board, plays: Play[]): Play[] {
-  const gain = (p: Play) => (p.capture ? p.path.reduce((sum, t) => sum + infoOf(board[t]).value, 0) * 10 + p.path.length : 0);
+  const gain = (p: Play) => p.steps.reduce((sum, st) => sum + (st.attack ? infoOf(board[st.to]).value * 10 + 1 : 0), 0);
   return plays.map(p => ({ p, g: gain(p) })).sort((a, b) => b.g - a.g).map(x => x.p);
 }
 
@@ -86,7 +83,7 @@ class Search {
     const stand = evaluate(n);
     if (depth === 0 || stand >= beta) return stand;
     alpha = Math.max(alpha, stand);
-    const caps = ordered(n.board, generatePlays(n.board, n.toMove).filter(p => p.capture));
+    const caps = ordered(n.board, generatePlays(n.board, n.toMove).filter(isCapture));
     for (const p of caps) {
       const { node, terminal } = play(n, p);
       const score = terminal !== null ? terminal : -this.quiesce(node, -beta, -alpha, depth - 1);

@@ -1,8 +1,8 @@
-// The round holo-board: centre projector (off limits), an inner and an outer ring of 12 tiles,
+// The round holo-board: The Dejarik at the centre (off limits), the Middle and Outer Orbits of 12 spaces,
 // creature pieces on team-coloured bases, and highlights for moves, attacks and danger.
 
 import React, { useId } from 'react';
-import { CREATURES, RADII, SPACES, START_RAYS, rayAngle, ringOf, rayOf, sectorPath, spaceCentre, spaceLabel, type Side } from './board';
+import { RADII, SPACES, START_RAYS, TEAM, creatureName, orbitOf, rayOf, sectorPath, spaceCentre, spaceLabel, type Side } from './board';
 import type { DejarikPiece, DejarikState } from './engine';
 import { CreatureGlyph, TEAM_COLOR } from './DejarikArt';
 
@@ -15,15 +15,17 @@ export interface DejarikBoardProps {
   /** Pieces the viewer may select */
   selectable: (piece: DejarikPiece) => boolean;
   onSpace: (space: number) => void;
+  /** Turn the board half a turn so Red sits at the bottom (online Red player) */
+  flipped?: boolean;
 }
 
 const SPACE_IDS = Array.from({ length: SPACES }, (_, s) => s);
 
-export const DejarikBoard: React.FC<DejarikBoardProps> = ({ state, selectedId, moves, attacks, danger, selectable, onSpace }) => {
+export const DejarikBoard: React.FC<DejarikBoardProps> = ({ state, selectedId, moves, attacks, danger, selectable, onSpace, flipped = false }) => {
   const uid = useId().replace(/:/g, '');
   const occupant = new Map(state.pieces.map(p => [p.space, p]));
   const startSide = (s: number): Side | null => {
-    if (ringOf(s) !== 1) return null;
+    if (orbitOf(s) !== 1) return null;
     if (START_RAYS.blue.includes(rayOf(s))) return 'blue';
     if (START_RAYS.red.includes(rayOf(s))) return 'red';
     return null;
@@ -32,7 +34,7 @@ export const DejarikBoard: React.FC<DejarikBoardProps> = ({ state, selectedId, m
 
   const describe = (s: number) => {
     const p = occupant.get(s);
-    const who = p ? `${state.players[p.side].name === 'You' ? 'your' : `${state.players[p.side].name}'s`} ${CREATURES[p.kind].name}` : 'empty';
+    const who = p ? `${state.players[p.side].name === 'You' ? 'your' : `${state.players[p.side].name}'s`} ${creatureName(p.side, p.type)}` : 'empty';
     const act = attacks.includes(s) ? ', attack' : moves.includes(s) ? ', move here' : '';
     return `${spaceLabel(s)}: ${who}${act}`;
   };
@@ -69,9 +71,10 @@ export const DejarikBoard: React.FC<DejarikBoardProps> = ({ state, selectedId, m
       <circle r="102" fill="#02060b" stroke="rgba(127, 216, 255, 0.25)" strokeWidth="1" />
       <circle r={RADII.outer + 2} fill={`url(#${uid}-glass)`} stroke="rgba(127, 216, 255, 0.5)" strokeWidth="0.8" />
 
+      <g transform={flipped ? 'rotate(180)' : undefined}>
       {/* Tiles */}
       {SPACE_IDS.map(s => {
-        const dark = (ringOf(s) + rayOf(s)) % 2 === 0;
+        const dark = (orbitOf(s) + rayOf(s)) % 2 === 0;
         const start = startSide(s);
         const isMove = moves.includes(s);
         const isAttack = attacks.includes(s);
@@ -101,18 +104,17 @@ export const DejarikBoard: React.FC<DejarikBoardProps> = ({ state, selectedId, m
         );
       })}
 
-      {/* Centre projector: four sealed quarter tiles */}
+      {/* The Dejarik: the sealed centre space */}
       <circle r={RADII.centre} fill={`url(#${uid}-core)`} stroke="rgba(127, 216, 255, 0.6)" strokeWidth="0.8" pointerEvents="none" />
-      {[0, 1, 2, 3].map(i => {
-        const a = rayAngle(1.5) + (i * Math.PI) / 2 + Math.PI / 4;
-        return <line key={i} x1={0} y1={0} x2={RADII.centre * Math.cos(a)} y2={RADII.centre * Math.sin(a)} stroke="rgba(127, 216, 255, 0.45)" strokeWidth="0.6" pointerEvents="none" />;
-      })}
       <circle r="5" fill="#bff1ff" opacity="0.7" filter={`url(#${uid}-glow)`} className="dj-core" pointerEvents="none" />
 
-      {/* Pieces */}
+      </g>
+
+      {/* Pieces (placed upright even when the board is turned) */}
       {state.pieces.map(p => {
-        const { x, y } = spaceCentre(p.space);
-        const scale = ringOf(p.space) === 0 ? 0.78 : 1;
+        const c = spaceCentre(p.space);
+        const [x, y] = flipped ? [-c.x, -c.y] : [c.x, c.y];
+        const scale = orbitOf(p.space) === 0 ? 0.78 : 1;
         const color = TEAM_COLOR[p.side];
         const selected = p.id === selectedId;
         const target = attacks.includes(p.space);
@@ -128,7 +130,7 @@ export const DejarikBoard: React.FC<DejarikBoardProps> = ({ state, selectedId, m
             <ellipse cx="0" cy="9" rx="7" ry="2.4" fill={color} fillOpacity="0.55" />
             {selected && <ellipse cx="0" cy="9" rx="15" ry="6" fill="none" stroke="#fff" strokeWidth="0.9" className="dj-pulse" />}
             <g transform="translate(0 -4) scale(0.62)" filter={`url(#${uid}-glow)`} className="dj-holo">
-              <CreatureGlyph kind={p.kind} />
+              <CreatureGlyph kind={TEAM[p.side][p.type].id} />
             </g>
             {target && <circle r="13.5" cy="-1" fill="none" stroke="#ff6a5c" strokeWidth="1.2" strokeDasharray="3 2" className="dj-spin" />}
           </g>

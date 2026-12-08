@@ -1,47 +1,83 @@
 // Compact Dejarik rules shared by the engine and the AI search.
-// A board is 24 bytes: 0 = empty, otherwise 1 + side * 4 + kind (side 0 = blue, 1 = red).
+// A board is 24 bytes: 0 = empty, otherwise (1 + side * 4 + type) | MOVED, where side 0 = blue,
+// 1 = red, and MOVED marks a piece that has left its starting space (the Brute can't attack
+// a piece that hasn't).
 
-import { ADJACENT, CREATURES, KINDS, SPACES } from './board';
+import { ADJACENT, DIAGONAL, L_SHAPE, ORBIT_TWO, RAY_ONE, RAY_WRAP, SPACES, TYPES, TYPE_INFO, orbitOf, rayOf, spaceAt, type PieceType } from './board';
 
 export type SideIdx = 0 | 1;
 export type Board = Int8Array;
 
 /** House rule: a game with this many turns in a row without a capture is a draw. */
 export const QUIET_LIMIT = 60;
-/** A player down to one piece loses after this many of their own turns without a capture. */
+/** Sudden death: a player down to one piece loses after this many of their own turns without a capture. */
 export const LAST_PIECE_TURNS = 3;
 
-export const encode = (side: SideIdx, kind: number) => 1 + side * 4 + kind;
-export const sideOf = (code: number): SideIdx => (((code - 1) >> 2) as SideIdx);
-export const kindOf = (code: number) => (code - 1) & 3;
-export const infoOf = (code: number) => CREATURES[KINDS[kindOf(code)]];
+const MOVED = 16;
+const T = { brute: 0, predator: 1, scout: 2, guardian: 3 } as const;
 
-/** Where the piece on `s` can move: through empty tiles only, never into an occupied one. */
+export const encode = (side: SideIdx, type: number, moved = false) => (1 + side * 4 + type) | (moved ? MOVED : 0);
+export const sideOf = (code: number): SideIdx => ((((code & 15) - 1) >> 2) as SideIdx);
+export const typeOf = (code: number) => ((code & 15) - 1) & 3;
+export const hasMoved = (code: number) => (code & MOVED) !== 0;
+export const typeName = (code: number): PieceType => TYPES[typeOf(code)];
+export const infoOf = (code: number) => TYPE_INFO[typeName(code)];
+
+/** Where the piece on `s` can go with a Move action. Every move uses its full distance. */
 export function moveTargets(board: Board, s: number): number[] {
-  const info = infoOf(board[s]);
-  if (info.steps === 1) return ADJACENT[s].filter(n => board[n] === 0);
-  const out = new Set<number>();
-  for (const a of ADJACENT[s]) {
-    if (board[a] !== 0) continue;
-    // A two-tile move may come straight back to where it started
-    for (const b of ADJACENT[a]) if (b === s || board[b] === 0) out.add(b);
+  const empty = (t: number) => board[t] === 0;
+  switch (typeOf(board[s])) {
+    case T.brute:
+      return [...ADJACENT[s], ...RAY_WRAP[s]].filter(empty);
+    case T.predator:
+      // Jumps: only the landing space must be free
+      return [...ORBIT_TWO[s], ...RAY_ONE[s]].filter(empty);
+    case T.scout: {
+      const out = new Set<number>(DIAGONAL[s].filter(empty));
+      const o = orbitOf(s);
+      const k = rayOf(s);
+      for (const d of [-1, 1]) {
+        const a = spaceAt(o, k + d);
+        if (!empty(a)) continue;
+        out.add(s); // off the start point and back again
+        const b = spaceAt(o, k + 2 * d);
+        if (empty(b)) out.add(b);
+      }
+      return [...out];
+    }
+    default:
+      return L_SHAPE[s].filter(empty);
   }
-  return [...out];
 }
 
-/** Enemy pieces inside the attack zone of the piece on `s`. */
+/** Enemy pieces inside the attack range of the piece on `s`. */
 export function attackTargets(board: Board, s: number): number[] {
-  const side = sideOf(board[s]);
-  return infoOf(board[s]).zone[s].filter(t => board[t] !== 0 && sideOf(board[t]) !== side);
+  const me = board[s];
+  const brute = typeOf(me) === T.brute;
+  return infoOf(me).zone[s].filter(t => {
+    const v = board[t];
+    return v !== 0 && sideOf(v) !== sideOf(me) && (!brute || hasMoved(v));
+  });
 }
 
-/** One whole turn. A move has one step in `path`; an attack lists every capture of the chain in order. */
-export interface Play { from: number; path: number[]; capture: boolean }
+export const isScout = (code: number) => typeOf(code) === T.scout;
+
+export interface Step { to: number; attack: boolean }
+/** One whole turn for one piece: a move, an attack chain, or a Scout's move and attack in either order. */
+export interface Play { from: number; steps: Step[] }
+export const isCapture = (p: Play) => p.steps.some(s => s.attack);
 
 export function counts(board: Board): [number, number] {
   const c: [number, number] = [0, 0];
   for (let s = 0; s < SPACES; s++) if (board[s]) c[sideOf(board[s])]++;
   return c;
+}
+
+function step(board: Board, from: number, to: number): Board {
+  const b = board.slice() as Board;
+  b[to] = b[from] | MOVED;
+  if (from !== to) b[from] = 0;
+  return b;
 }
 
 /** Every complete turn for `side`. Each prefix of a capture chain is its own play, because chaining is optional. */
@@ -50,32 +86,43 @@ export function generatePlays(board: Board, side: SideIdx): Play[] {
   for (let s = 0; s < SPACES; s++) {
     const c = board[s];
     if (!c || sideOf(c) !== side) continue;
-    const chain = (b: Board, at: number, path: number[]) => {
+    if (isScout(c)) {
+      for (const m of moveTargets(board, s)) {
+        const mv: Step = { to: m, attack: false };
+        plays.push({ from: s, steps: [mv] });
+        const after = step(board, s, m);
+        for (const a of attackTargets(after, m)) plays.push({ from: s, steps: [mv, { to: a, attack: true }] });
+      }
+      for (const a of attackTargets(board, s)) {
+        const at: Step = { to: a, attack: true };
+        plays.push({ from: s, steps: [at] });
+        const after = step(board, s, a);
+        if (counts(after)[1 - side] === 0) continue;
+        for (const m of moveTargets(after, a)) plays.push({ from: s, steps: [at, { to: m, attack: false }] });
+      }
+      continue;
+    }
+    const chain = (b: Board, at: number, path: Step[]) => {
       for (const t of attackTargets(b, at)) {
-        const next = b.slice() as Board;
-        next[t] = next[at];
-        next[at] = 0;
-        const p = [...path, t];
-        plays.push({ from: s, path: p, capture: true });
-        chain(next, t, p);
+        const p = [...path, { to: t, attack: true }];
+        plays.push({ from: s, steps: p });
+        chain(step(b, at, t), t, p);
       }
     };
     chain(board, s, []);
-    for (const t of moveTargets(board, s)) plays.push({ from: s, path: [t], capture: false });
+    for (const t of moveTargets(board, s)) plays.push({ from: s, steps: [{ to: t, attack: false }] });
   }
   return plays;
 }
 
 export function applyPlayToBoard(board: Board, play: Play): Board {
-  const b = board.slice() as Board;
+  let b = board;
   let at = play.from;
-  for (const t of play.path) {
-    const piece = b[at];
-    b[at] = 0;
-    b[t] = piece;
-    at = t;
+  for (const st of play.steps) {
+    b = step(b, at, st.to);
+    at = st.to;
   }
-  return b;
+  return b === board ? (board.slice() as Board) : b;
 }
 
 export type EndReason = 'annihilation' | 'lastPiece' | 'quiet' | 'stalemate' | 'resign';
