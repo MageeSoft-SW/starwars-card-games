@@ -17,16 +17,18 @@ const useStyles = makeStyles({
 
 type HistoryItem = NonNullable<GameState['actionHistory']>[number];
 
-function describe(a: HistoryItem): { icon: React.ReactNode; tone: LogTone; text: string } {
+/** `you` picks second-person verbs ("You stand") instead of third person ("Varro stands"). */
+function describe(a: HistoryItem, you: boolean): { icon: React.ReactNode; tone: LogTone; text: string } {
+  const v = (third: string, second: string) => (you ? second : third);
   switch (a.action) {
     case 'draw': return { icon: <DrawIcon />, tone: 'brand', text: `drew ${a.detail ?? ''}` };
     case 'side': return { icon: <SideCardIcon />, tone: 'gold', text: `played ${a.detail ?? 'a side card'}` };
-    case 'stand': return { icon: <StandIcon />, tone: 'good', text: 'stands' };
-    case 'endTurn': return { icon: <EndTurnIcon />, tone: 'neutral', text: 'ends the turn' };
-    case 'bust': return { icon: <BustIcon />, tone: 'bad', text: 'busts' };
-    case 'autoStand': return { icon: <PerfectIcon />, tone: 'good', text: 'hits 20 and stands' };
-    case 'fullBoard': return { icon: <VictoryIcon />, tone: 'gold', text: 'fills the board and wins the round' };
-    case 'forfeit': return { icon: <BustIcon />, tone: 'bad', text: 'forfeits the match' };
+    case 'stand': return { icon: <StandIcon />, tone: 'good', text: v('stands', 'stand') };
+    case 'endTurn': return { icon: <EndTurnIcon />, tone: 'neutral', text: v('ends the turn', 'end the turn') };
+    case 'bust': return { icon: <BustIcon />, tone: 'bad', text: v('busts', 'bust') };
+    case 'autoStand': return { icon: <PerfectIcon />, tone: 'good', text: v('hits 20 and stands', 'hit 20 and stand') };
+    case 'fullBoard': return { icon: <VictoryIcon />, tone: 'gold', text: v('fills the board and wins the round', 'fill the board and win the round') };
+    case 'forfeit': return { icon: <BustIcon />, tone: 'bad', text: v('forfeits the match', 'forfeit the match') };
     default: return { icon: <DotIcon />, tone: 'neutral', text: a.action };
   }
 }
@@ -40,7 +42,7 @@ export const ActionLog: React.FC<ActionLogProps> = ({ gameState, max = 25 }) => 
   const visible = (expanded ? history : history.slice(-max)).slice().reverse();
 
   const entries: LogEntry[] = visible.map((a, i) => {
-    const d = describe(a);
+    const d = describe(a, a.playerName === 'You');
     return { key: `${a.ts}-${i}`, icon: d.icon, tone: d.tone, who: a.playerName, text: d.text, value: a.scoreAfter };
   });
 

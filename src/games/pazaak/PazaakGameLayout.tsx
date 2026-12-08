@@ -19,7 +19,6 @@ import {
 import { tableTheme } from '../../theme/appTheme';
 import {
   ArrowRight24Regular,
-  Bot24Regular,
   Person24Regular,
   Group24Regular,
 } from '@fluentui/react-icons';
@@ -32,12 +31,13 @@ import RoundHistory from '../../components/RoundHistory';
 import type { GameState } from './types';
 import ActionLog from '../../components/ActionLog';
 import ResultBanner from '../../components/ResultBanner';
+import PazaakTerminal from './PazaakTerminal';
 import { RankPicker, SetupScreen, SetupSection } from '../../components/setup/SetupScreen';
 import { rankFor } from '../../components/setup/ranks';
-import { BustIcon, DroidIcon, ThinkingIcon, VictoryIcon, VoidIcon } from '../../components/icons/GameIcons';
+import { BustIcon, VictoryIcon, VoidIcon } from '../../components/icons/GameIcons';
 import { sfx } from '../../audio/sfx';
 import { useNewEntries } from '../../audio/useNewEntries';
-import { BoardSlot, CardBack, DeckStack, FLUID_TYPE, GameCard, SetMarkers, TableSurface } from '../../components/svg';
+import { BoardSlot, CardBack, FLUID_TYPE, GameCard, SetMarkers, TableSurface } from '../../components/svg';
 
 // Fluid card sizes: bounded by both viewport width and height so the table fits any screen
 const BOARD_CARD_W = 'clamp(52px, min(5.6vw, 9.2vh), 170px)';
@@ -351,6 +351,12 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase300,
     fontWeight: tokens.fontWeightSemibold,
   },
+  terminalWrap: {
+    position: 'relative',
+    zIndex: 1,
+    flex: 1,
+    minHeight: 0,
+  },
   setupCta: {
     minHeight: 'clamp(44px, 3vw, 80px)',
     paddingInline: 'clamp(20px, 1.8vw, 48px)',
@@ -642,16 +648,6 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
     }
   }, [game, gameState]);
 
-  const mapCardVariantForDisplay = (card: { isMainDeck: boolean; variant?: string; value: number }): 'positive' | 'negative' | 'dual' | 'flip_2_4' | 'flip_3_6' | 'double' | 'tiebreaker' | 'variable' | undefined => {
-    if (card.isMainDeck) return undefined;
-
-    // For effect cards created from side cards, map back to appropriate display variant
-    if (card.variant === 'side') {
-      return card.value > 0 ? 'positive' : 'negative';
-    }
-
-    return card.variant as 'positive' | 'negative' | 'dual' | 'flip_2_4' | 'flip_3_6' | 'double' | 'tiebreaker' | 'variable' | undefined;
-  };
 
   const handleStartVsAI = useCallback(() => {
     const newGame = new PazaakGame(['You'], difficulty, rankFor(difficulty).opponentName);
@@ -1308,7 +1304,6 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
 
   // Official rule: Stand only after drawing this turn (turnHasDrawn)
   const canStand = gameState.gamePhase === 'playing' && isPlayerTurn && !humanPlayer.isStanding && gameState.turnHasDrawn;
-  const standDisabledReason = !isPlayerTurn ? 'Not your turn' : humanPlayer.isStanding ? 'Already standing' : !gameState.turnHasDrawn ? 'Draw first this turn (you ended last turn without standing)' : '';
 
   const canEndTurn = gameState.gamePhase === 'playing' && isPlayerTurn && !humanPlayer.isStanding && gameState.turnHasDrawn;
 
@@ -1393,253 +1388,39 @@ const PazaakGameLayout: React.FC<PazaakGameLayoutProps> = ({ initialMode = 'sing
         </div>
       )}
 
-      {/* Game Board */}
-      <div className={styles.gameBoard}>
-
-        {/* Player Area - Left */}
-        <div className={`${styles.playerArea} ${isPlayerTurn ? styles.activePlayer : styles.inactivePlayer} ${humanPlayer.isStanding ? styles.standingOutline : ''}`}>
-          {isPlayerTurn && <Badge color="brand" className={styles.turnBadge}>Your Turn</Badge>}
-          {(humanPlayer.isStanding || humanPlayer.score > 20) && <Badge color={humanPlayer.score>20?'danger':'success'} className={styles.statusBadge}>{humanPlayer.score>20?(humanPlayer.isStanding?'Busted':'Over 20'):'Standing'}</Badge>}
-          <div className={styles.scoreDisplay}>
-            <div className={styles.playerName}>
-              <Person24Regular />
-              <Text className={styles.seatName}>{humanPlayer.name}</Text>
-            </div>
-            <span
-              className={`${styles.bigScore} ${humanPlayer.score === 20 ? styles.bigScore20 : humanPlayer.score > 20 ? styles.bigScoreBust : ''}`}
-              aria-label={`Score ${humanPlayer.score}`}
-            >
-              {humanPlayer.score}
-            </span>
-          </div>
-
-          {/* Rounds Won Indicators */}
-          <div>
-            <Text as="p" block className={styles.sectionLabel} style={{ marginBottom: tokens.spacingVerticalXS }}>
-              Rounds Won
-            </Text>
-            <div className={styles.roundIndicators}><SetMarkers won={humanPlayer.sets} /></div>
-          </div>
-
-          {/* Player's Card Sequence - 3x3 Grid */}
-          <div className={styles.cardSequence}>
-            {Array.from({ length: 9 }, (_, index) => {
-              const card = humanPlayer.hand[index];
-              return (
-                <div key={index} className={styles.gridSlot}>
-                  {card ? (
-                    <PazaakCardComponent value={card.value} isMainDeck={card.isMainDeck} variant={mapCardVariantForDisplay(card)} width={BOARD_CARD_W} onBoard />
-                  ) : (
-                    <BoardSlot index={index + 1} width={BOARD_CARD_W} />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Player's Hand (Side Cards) */}
-          <div>
-            <Text as="p" block className={styles.sectionLabel} style={{ marginBottom: tokens.spacingVerticalS }}>
-              Your Hand
-            </Text>
-            <div className={styles.playerHand}>
-              {humanPlayer.dealtSideCards && humanPlayer.dealtSideCards.length > 0 ? (humanPlayer.dealtSideCards.map((card, index) => {
-                // For dual cards, wrap with dialog and remove onClick
-                if (card.variant === 'dual' || card.variant === 'tiebreaker' || card.variant === 'variable') {
-                  return (
-                    <DualCardSelection
-                      key={index}
-                      card={card}
-                      onSelect={handleDualCardSelection}
-                    >
-                      <PazaakCardComponent
-                        value={card.value}
-                        isMainDeck={false}
-                        variant={card.variant}
-                        disabled={!canUseSideCard || card.isUsed}
-                        isUsed={card.isUsed}
-                        width={HAND_CARD_W}
-                      // No onClick for dual cards - handled by DialogTrigger
-                      />
-                    </DualCardSelection>
-                  );
-                }
-
-                // For regular cards, use normal onClick
-                return (
-                  <PazaakCardComponent
-                    key={index}
-                    value={card.value}
-                    isMainDeck={false}
-                    variant={card.variant}
-                    onClick={() => handleUseSideCard(card.id)}
-                    disabled={!canUseSideCard || card.isUsed}
-                    isUsed={card.isUsed}
-                    width={HAND_CARD_W}
-                  />
-                );
-              })
-              ) : (
-                Array.from({ length: 4 }, (_, index) => (
-                  <GameCard key={index} width={HAND_CARD_W} label="Side card not dealt yet"><CardBack /></GameCard>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Center Area - Game Controls */}
-        <div className={styles.centerArea}>
-          <DeckStack count={gameState.mainDeck.length} onClick={handleDrawCard} disabled={!canDrawCard} />
-          {/* Primary Game Controls */}
-          <div className={styles.primaryActions}>
-            {gameState.gamePhase === 'playing' && (
-              <div className={styles.hotkeyLegend}>
-                <Text size={200} weight="semibold">Hotkeys: D=Draw • E=End Turn • S=Stand • 1-4=Side Card</Text>
-              </div>
-            )}
-            <Button appearance="primary" className={styles.actionButton} onClick={handleDrawCard} disabled={!canDrawCard} title={canDrawCard ? 'Draw one main deck card (D)' : 'Already drew this turn / cannot draw now'}>Draw (D)</Button>
-            {!humanPlayer.isStanding && <Button appearance="secondary" className={styles.actionButton} onClick={handleEndTurn} disabled={!canEndTurn} title={canEndTurn ? 'End your turn without standing (E)' : 'Draw first to unlock'}>End Turn (E)</Button>}
-            <Button appearance="secondary" className={styles.actionButton} onClick={handleStand} disabled={!canStand} title={canStand ? 'Stand with current score (S)' : standDisabledReason}>Stand (S)</Button>
-          </div>
-
-          {/* Round Info */}
-          <div className={styles.centerInfo}>
-            <div>
-              <Text weight="semibold" size={400}>Round {gameState.round}</Text>
-            </div>
-            <div>
-              <Text size={300}>Main Deck: {gameState.mainDeck.length} cards</Text>
-            </div>
-            <div>
-              <Text size={300} weight="semibold">
-                {gameState.gamePhase === 'playing' ?
-                  `${currentPlayer.name}'s Turn` :
-                  'Game Paused'
-                }
-              </Text>
-            </div>
-
-            {/* Status Messages */}
-            {humanPlayer.score > 20 && (
-              <div>
-                <Text size={300} color="red">
-                  {gameState.gamePhase === 'playing' && !humanPlayer.isStanding
-                    ? `Over 20 (${humanPlayer.score}) — play a side card to recover, or you bust when your turn ends`
-                    : `${humanPlayer.name} BUSTED! (${humanPlayer.score})`}
-                </Text>
-              </div>
-            )}
-            {aiPlayer && aiPlayer.score > 20 && (
-              <div>
-                <Text size={300} color="red">
-                  {aiPlayer.name} BUSTED! ({aiPlayer.score})
-                </Text>
-              </div>
-            )}
-
-            {/* AI Feedback Section */}
-            {currentPlayer.id === 'ai-player' && gameState.gamePhase === 'playing' && (
-              <div className={styles.aiThinking}>
-                <Text size={300} weight="semibold" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5em' }}>
-                  <DroidIcon /> {aiPlayer?.name ?? 'Opponent'} is thinking <ThinkingIcon />
-                </Text>
-              </div>
-            )}
-            {gameState.aiLastAction && (
-              <div className={styles.aiAction}>
-                <Text size={300} weight="semibold" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5em' }}>
-                  <DroidIcon /> {gameState.aiLastAction}
-                </Text>
-              </div>
-            )}
-            {!gameState.turnHasDrawn && !humanPlayer.isStanding && isPlayerTurn && (
-              <Text size={200}>Draw a card to start your turn (D).</Text>
-            )}
-
-            {/* Compact Round History */}
-            {gameState.roundResults.length > 0 && (
-              <div className={styles.compactHistory}>
-                <RoundHistory
-                  players={gameState.players}
-                  roundResults={gameState.roundResults}
-                  isCompact={true}
-                />
-              </div>
-            )}
-          </div>
-
-          <ActionLog gameState={gameState} />
-          <div className={styles.secondaryActions}>
-            <Button appearance="outline" size="medium" onClick={() => game && setGameState(game.forfeit(humanPlayer.id))}>Forfeit</Button>
-          </div>
-        </div>
-
-        {/* Opponent Area - Right */}
+      {/* Game Board: the Pazaak terminal */}
+      <div className={styles.terminalWrap}>
         {aiPlayer && (
-          <div className={`${styles.opponentArea} ${!isPlayerTurn ? styles.activePlayer : styles.inactivePlayer} ${aiPlayer.isStanding ? styles.standingOutline : ''}`}>
-            {!isPlayerTurn && <Badge color="brand" className={styles.turnBadge}>Their Turn</Badge>}
-            {aiPlayer.isStanding && <Badge color={aiPlayer.score>20?'danger':'success'} className={styles.statusBadge}>{aiPlayer.score>20?'Busted':'Standing'}</Badge>}
-            <div className={styles.scoreDisplay}>
-              <div className={styles.playerName}>
-                <Bot24Regular />
-                <Text className={styles.seatName}>{aiPlayer.name}</Text>
-              </div>
-            <span
-              className={`${styles.bigScore} ${aiPlayer.score === 20 ? styles.bigScore20 : aiPlayer.score > 20 ? styles.bigScoreBust : ''}`}
-              aria-label={`Score ${aiPlayer.score}`}
-            >
-              {aiPlayer.score}
-            </span>
-            </div>
-
-            {/* Rounds Won Indicators */}
-            <div>
-              <Text as="p" block className={styles.sectionLabel} style={{ marginBottom: tokens.spacingVerticalXS }}>
-                Rounds Won
-              </Text>
-              <div className={styles.roundIndicators}><SetMarkers won={aiPlayer.sets} /></div>
-            </div>
-
-            {/* Opponent's Card Sequence - 3x3 Grid */}
-            <div className={styles.cardSequence}>
-              {Array.from({ length: 9 }, (_, index) => {
-                const card = aiPlayer.hand[index];
-                return (
-                  <div key={index} className={styles.gridSlot}>
-                    {card ? (
-                      <PazaakCardComponent value={card.value} isMainDeck={card.isMainDeck} variant={mapCardVariantForDisplay(card)} width={BOARD_CARD_W} onBoard />
-                    ) : (
-                      <BoardSlot index={index + 1} width={BOARD_CARD_W} />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Opponent's Side Cards (Hidden/Used) */}
-            <div>
-              <Text as="p" block className={styles.sectionLabel} style={{ marginBottom: tokens.spacingVerticalS }}>
-                {aiPlayer.name}'s hand ({aiPlayer.dealtSideCards.filter(c => !c.isUsed).length}/4 left)
-              </Text>
-              <div className={styles.opponentSideCards}>
-                {aiPlayer.dealtSideCards && aiPlayer.dealtSideCards.length > 0 ? (
-                  aiPlayer.dealtSideCards.map((card, index) => (
-                    card.isUsed
-                      ? <PazaakCardComponent key={index} value={card.value} isMainDeck={false} variant={card.variant} width={OPP_HAND_CARD_W} isUsed />
-                      : <GameCard key={index} width={OPP_HAND_CARD_W} label="Hidden side card"><CardBack /></GameCard>
-                  ))
-                ) : (
-                  Array.from({ length: 4 }, (_, index) => (
-                    <GameCard key={index} width={OPP_HAND_CARD_W} label="Hidden side card"><CardBack /></GameCard>
-                  ))
+          <PazaakTerminal
+            me={humanPlayer}
+            opponent={aiPlayer}
+            myTurn={isPlayerTurn}
+            playing={gameState.gamePhase === 'playing'}
+            round={gameState.round}
+            deckCount={gameState.mainDeck.length}
+            canDraw={Boolean(canDrawCard)}
+            canEndTurn={Boolean(canEndTurn)}
+            canStand={Boolean(canStand)}
+            canUseSideCard={Boolean(canUseSideCard)}
+            opponentIsAI
+            opponentThinking={currentPlayer.id === 'ai-player' && gameState.gamePhase === 'playing'}
+            status={gameState.aiLastAction}
+            onDraw={handleDrawCard}
+            onEndTurn={handleEndTurn}
+            onStand={handleStand}
+            onUseSideCard={handleUseSideCard}
+            onChooseSideCard={handleDualCardSelection}
+            aside={(
+              <>
+                <ActionLog gameState={gameState} />
+                {gameState.roundResults.length > 0 && (
+                  <RoundHistory players={gameState.players} roundResults={gameState.roundResults} isCompact={true} />
                 )}
-              </div>
-            </div>
-          </div>
+                <Button appearance="subtle" size="small" onClick={() => game && setGameState(game.forfeit(humanPlayer.id))}>Forfeit match</Button>
+              </>
+            )}
+          />
         )}
-
-        {/* AI Action History - Removed from UI, now logged to console */}
 
         {/* Round End Overlay */}
         {gameState.gamePhase === 'roundEnd' && (

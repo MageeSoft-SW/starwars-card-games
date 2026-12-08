@@ -21,14 +21,15 @@ export const BoardSlot: React.FC<{ index: number; size?: CardSize; width?: numbe
 };
 
 /** Draw pile: a few offset card backs with the remaining count. */
-export const DeckStack: React.FC<{ count: number; size?: CardSize; onClick?: () => void; disabled?: boolean; label?: string }> = ({
-  count, size = 'small', onClick, disabled, label = 'Main deck',
+export const DeckStack: React.FC<{ count: number; size?: CardSize; width?: string; onClick?: () => void; disabled?: boolean; label?: string }> = ({
+  count, size = 'small', width, onClick, disabled, label = 'Main deck',
 }) => {
-  const w = CARD_WIDTHS[size];
+  // `width` may be any CSS length (e.g. container units); otherwise use the fixed size table
+  const w = width ?? `${CARD_WIDTHS[size]}px`;
   const layers = Math.min(4, Math.max(1, Math.ceil(count / 10)));
   const offset = 3;
-  const totalW = w + offset * (layers - 1);
-  const h = (w * CARD_H) / CARD_W;
+  const totalW = `calc(${w} + ${offset * (layers - 1)}px)`;
+  const h = `calc(${w} * ${CARD_H / CARD_W})`;
   const interactive = Boolean(onClick) && !disabled;
   return (
     <div
@@ -39,16 +40,14 @@ export const DeckStack: React.FC<{ count: number; size?: CardSize; onClick?: () 
       onClick={interactive ? onClick : undefined}
       onKeyDown={interactive ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick!(); } } : undefined}
       className={interactive ? 'sw-card sw-card--interactive' : 'sw-card'}
-      style={{ position: 'relative', width: totalW, height: h + offset * (layers - 1), opacity: disabled ? 0.6 : 1, animation: 'none' }}
+      style={{ position: 'relative', width: totalW, height: `calc(${h} + ${offset * (layers - 1)}px)`, opacity: disabled ? 0.6 : 1, animation: 'none' }}
       title={interactive ? 'Draw a card (D)' : undefined}
     >
       {Array.from({ length: layers }, (_, i) => (
         <svg
           key={i}
           viewBox={`0 0 ${CARD_W} ${CARD_H}`}
-          width={w}
-          height={h}
-          style={{ position: 'absolute', left: i * offset, top: (layers - 1 - i) * offset }}
+          style={{ position: 'absolute', left: i * offset, top: (layers - 1 - i) * offset, width: w, height: h }}
           aria-hidden="true"
         >
           <CardBack />
