@@ -24,6 +24,7 @@ import {
 import { useMultiplayer } from '../contexts/MultiplayerContext';
 import SideDeckSelection from '../games/pazaak/SideDeckSelection';
 import { PazaakGame } from '../games/pazaak/gameLogic';
+import { CheckIcon, WaitingIcon } from './icons/GameIcons';
 
 interface MultiplayerSetupProps {
   onGameStart: () => void;
@@ -147,8 +148,8 @@ const MultiplayerSetup: React.FC<MultiplayerSetupProps> = ({ onGameStart }) => {
 
   // Monitor game phase transitions and call onGameStart when appropriate
   useEffect(() => {
-    console.log('🔄 Game phase changed to:', state.gamePhase);
-    console.log('🔍 Current state:', {
+    console.log('Game phase changed to:', state.gamePhase);
+    console.log('Current state:', {
       gamePhase: state.gamePhase,
       connectedPlayers: state.connectedPlayers,
       playerSideDecks: Array.from(state.playerSideDecks.entries()),
@@ -156,7 +157,7 @@ const MultiplayerSetup: React.FC<MultiplayerSetupProps> = ({ onGameStart }) => {
     });
     
     if (state.gamePhase === 'playing') {
-      console.log('🎮 Transitioning to game layout!');
+      console.log('Transitioning to game layout!');
       onGameStart();
     }
   }, [state.gamePhase, state.connectedPlayers, state.playerSideDecks, state.playerStageStatus, onGameStart]);
@@ -200,7 +201,7 @@ const MultiplayerSetup: React.FC<MultiplayerSetupProps> = ({ onGameStart }) => {
   const handleToggleReady = () => {
     // Use playerName as the consistent identifier
     const currentReady = isPlayerReady(state.playerName);
-    console.log('🎯 Toggle ready for:', state.playerName, 'current:', currentReady, 'new:', !currentReady);
+    console.log('Toggle ready for:', state.playerName, 'current:', currentReady, 'new:', !currentReady);
     setPlayerReady(!currentReady);
   };
 
@@ -252,7 +253,7 @@ const MultiplayerSetup: React.FC<MultiplayerSetupProps> = ({ onGameStart }) => {
                       appearance={hasSideDeck ? "filled" : "outline"} 
                       color={hasSideDeck ? "success" : "warning"}
                     >
-                      {hasSideDeck ? "✓ Side Deck Selected" : "⏳ Selecting..."}
+                      {hasSideDeck ? <><CheckIcon /> Side deck ready</> : <><WaitingIcon /> Choosing side deck</>}
                     </Badge>
                   </div>
                 );

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { multiplayerInitialState } from '../contexts/multiplayerState';
 import { PazaakGame } from '../games/pazaak/gameLogic';
 
@@ -36,6 +36,6 @@ describe('Multiplayer basic flow', () => {
     const finalState = game.getState();
     expect(finalState.gamePhase).toBe('playing');
     expect(finalState.players.every(p=>p.dealtSideCards.length===4)).toBe(true);
-    expect(finalState.players.every(p=>p.hand.length===1)).toBe(true); // initial draw
+    expect(finalState.players.every(p=>p.hand.length===0)).toBe(true); // no pre-deal: first draw happens on the turn
   });
 });

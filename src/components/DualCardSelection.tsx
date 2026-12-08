@@ -62,7 +62,7 @@ const useStyles = makeStyles({
 
 interface DualCardSelectionProps {
   card: SideCard;
-  onSelect: (cardId: string, modifier: 'positive' | 'negative', alternateValue?: number) => void;
+  onSelect: (cardId: string, modifier: 'positive' | 'negative', magnitude?: number) => void;
   children: React.ReactElement; // The trigger button (the card itself)
 }
 
@@ -74,7 +74,7 @@ const DualCardSelection: React.FC<DualCardSelectionProps> = ({
   const styles = useStyles();
   const [isOpen, setIsOpen] = useState(false);
 
-  console.log('🎴 DualCardSelection render:', { 
+  console.log('DualCardSelection render:', { 
     cardVariant: card?.variant,
     cardValue: card?.value,
     cardId: card?.id
@@ -82,23 +82,23 @@ const DualCardSelection: React.FC<DualCardSelectionProps> = ({
 
   // Test if the component is even being called
   React.useEffect(() => {
-    console.log('🎴 DualCardSelection mounted for card:', card.id);
+    console.log('DualCardSelection mounted for card:', card.id);
   }, [card.id]);
 
   const handlePositiveClick = () => {
-    console.log('🎴 Positive button clicked');
+    console.log('Positive button clicked');
     onSelect(card.id, 'positive');
     setIsOpen(false);
   };
 
   const handleNegativeClick = () => {
-    console.log('🎴 Negative button clicked');
+    console.log('Negative button clicked');
     onSelect(card.id, 'negative');
     setIsOpen(false);
   };
 
   const handleVariableClick = (value: number, modifier: 'positive' | 'negative') => {
-    console.log('🎴 Variable button clicked:', { value, modifier });
+    console.log('Variable button clicked:', { value, modifier });
     onSelect(card.id, modifier, value);
     setIsOpen(false);
   };
@@ -159,20 +159,16 @@ const DualCardSelection: React.FC<DualCardSelectionProps> = ({
             </div>
             
             <div className={styles.modalActions}>
-              {card.variant === 'variable' && card.alternateValue !== undefined ? (
+              {card.variant === 'variable' ? (
                 <>
-                  <Button
-                    appearance="primary"
-                    onClick={() => handleVariableClick(card.value, 'positive')}
-                  >
-                    +{card.value}
-                  </Button>
-                  <Button
-                    appearance="primary"
-                    onClick={() => handleVariableClick(card.value, 'negative')}
-                  >
-                    -{card.value}
-                  </Button>
+                  {[1, 2].flatMap(magnitude => [
+                    <Button key={`+${magnitude}`} appearance="primary" onClick={() => handleVariableClick(magnitude, 'positive')}>
+                      +{magnitude}
+                    </Button>,
+                    <Button key={`-${magnitude}`} appearance="primary" onClick={() => handleVariableClick(magnitude, 'negative')}>
+                      -{magnitude}
+                    </Button>,
+                  ])}
                   <Button 
                     appearance="secondary"
                     onClick={() => setIsOpen(false)}

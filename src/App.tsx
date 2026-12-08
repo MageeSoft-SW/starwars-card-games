@@ -1,401 +1,285 @@
 import { useState } from 'react';
 import {
-  FluentProvider,
-  webLightTheme,
-  makeStyles,
-  tokens,
-  Card,
-  CardHeader,
-  Text,
+  Breadcrumb,
+  BreadcrumbButton,
+  BreadcrumbDivider,
+  BreadcrumbItem,
   Button,
   Menu,
-  MenuTrigger,
-  MenuPopover,
+  MenuDivider,
+  MenuGroup,
+  MenuGroupHeader,
+  MenuItemRadio,
   MenuList,
-  MenuItem,
-  Divider,
-  Body1,
-  Title1,
-  Badge,
+  MenuPopover,
+  MenuTrigger,
+  Text,
+  Tooltip,
+  makeStyles,
+  tokens,
 } from '@fluentui/react-components';
 import {
+  DarkTheme24Regular,
+  Desktop20Regular,
   Games24Regular,
-  People24Regular,
-  Settings24Regular,
-  Bot24Regular,
-  Group24Regular,
   Navigation24Regular,
+  WeatherMoon20Regular,
+  WeatherSunny20Regular,
 } from '@fluentui/react-icons';
+import HomePage from './components/HomePage';
+import AudioMenu from './components/AudioMenu';
+import { useThemeMode } from './theme/useThemeMode';
+import type { ThemeMode } from './theme/themeContextValue';
+import { UI_SCALES, type UiScale } from './theme/uiScale';
 import PazaakGameLayout from './games/pazaak/PazaakGameLayout';
+import PazaakRules from './games/pazaak/PazaakRules';
+import SabaccGameLayout from './games/sabacc/SabaccGameLayout';
+import SabaccRules from './games/sabacc/SabaccRules';
+import DejarikGameLayout from './games/dejarik/DejarikGameLayout';
+import DejarikRules from './games/dejarik/DejarikRules';
 import MultiplayerSetup from './components/MultiplayerSetup';
 import AppNavigation from './components/AppNavigation';
-import { AudioPlayer } from './components/AudioPlayer';
 import { NotificationProvider } from './components/NotificationSystem';
 import { MultiplayerProvider, useMultiplayer } from './contexts/MultiplayerContext';
-import { useNotifications } from './hooks/useNotifications';
-import PazaakRules from './games/pazaak/PazaakRules.tsx';
+import { SvgDefs } from './components/svg';
+import { ROUTES, isGameRoute, type GameRoute, type Route } from './navigation';
+import { ScreenActiveContext } from './screenActive';
+import RulesDialog from './components/RulesDialog';
 
-type GameMode = 'menu' | 'pazaak' | 'pazaak-multiplayer' | 'pazaak-rules' | 'sabacc-spike' | 'sabacc-kessel';
-type SessionMode = 'offline' | 'host' | 'join';
-type ViewMode = 'normal' | 'sidebar'; // New: toggle between normal and sidebar nav
+const SIDEBAR_KEY = 'swcg.sidebarOpen';
+
+const readSidebarPref = (): boolean => {
+  try {
+    const stored = localStorage.getItem(SIDEBAR_KEY);
+    if (stored !== null) return stored === 'true';
+  } catch { /* storage unavailable */ }
+  return typeof window !== 'undefined' ? window.innerWidth >= 1280 : true;
+};
 
 const useStyles = makeStyles({
-  appContainer: {
-    display: 'flex',
-    height: '100vh',
-    width: '100vw',
-    backgroundColor: tokens.colorNeutralBackground1,
-  },
-  sidebarLayout: {
-    display: 'flex',
-    height: '100vh',
-  },
-  normalLayout: {
+  app: {
     display: 'flex',
     flexDirection: 'column',
-    height: '100vh',
-    width: '100vw',
+    height: 'calc(100 * var(--vh))',
+    width: 'calc(100 * var(--vw))',
+    backgroundColor: tokens.colorNeutralBackground1,
   },
   header: {
     display: 'flex',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    padding: tokens.spacingVerticalM,
+    justifyContent: 'space-between',
+    gap: tokens.spacingHorizontalM,
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
     backgroundColor: tokens.colorNeutralBackground2,
     borderBottom: `1px solid ${tokens.colorNeutralStroke1}`,
+    flexShrink: 0,
   },
   headerLeft: {
     display: 'flex',
     alignItems: 'center',
-    gap: tokens.spacingHorizontalM,
+    gap: tokens.spacingHorizontalS,
+    minWidth: 0,
+  },
+  brandText: {
+    '@media (max-width: 600px)': { display: 'none' },
+  },
+  crumbs: {
+    display: 'contents',
+    '@media (max-width: 900px)': { display: 'none' },
   },
   headerRight: {
     display: 'flex',
     alignItems: 'center',
     gap: tokens.spacingHorizontalS,
   },
+  body: {
+    display: 'flex',
+    flex: 1,
+    minHeight: 0,
+  },
   content: {
     flex: 1,
-    overflow: 'hidden',
+    minWidth: 0,
+    minHeight: 0,
+    overflow: 'auto',
   },
   gameContent: {
     flex: 1,
+    minWidth: 0,
+    minHeight: 0,
     overflow: 'hidden',
-    width: '100%',
-    height: '100%',
-  },
-  contentWithSidebar: {
-    flex: 1,
-    padding: tokens.spacingVerticalM,
-    overflow: 'hidden',
-  },
-  menuGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-    gap: tokens.spacingVerticalL,
-    maxWidth: '1200px',
-    margin: '0 auto',
-    padding: tokens.spacingVerticalXL,
-  },
-  gameCard: {
-    cursor: 'pointer',
-    transition: 'transform 0.2s ease',
-    ':hover': {
-      transform: 'scale(1.02)',
-    },
-  },
-  gameTitle: {
-    marginBottom: tokens.spacingVerticalS,
-  },
-  gameDescription: {
-    marginBottom: tokens.spacingVerticalM,
-  },
-  gameActions: {
-    display: 'flex',
-    gap: tokens.spacingHorizontalS,
-    flexWrap: 'wrap',
-  },
-  comingSoon: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: '100%',
-    gap: tokens.spacingVerticalM,
   },
 });
 
-function App() {
+const AppContent = () => {
   const styles = useStyles();
-  const [currentGame, setCurrentGame] = useState<GameMode>('menu');
-  const [sessionMode, setSessionMode] = useState<SessionMode>('offline');
-  const [viewMode, setViewMode] = useState<ViewMode>('normal');
-  // Rules view now navigated instead of modal
+  const [route, setRoute] = useState<Route>('home');
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(readSidebarPref);
+  const multiplayer = useMultiplayer();
+  const { mode, setMode, uiScale, setUiScale, zoom } = useThemeMode();
 
-  const handleGameSelect = (game: GameMode) => {
-    console.log('[App] Selecting game:', game);
-    setCurrentGame(game);
+  // Game screens stay mounted once opened, so navigating away pauses a match instead of losing it
+  const [mountedGames, setMountedGames] = useState<GameRoute[]>([]);
+  const [sessionKeys, setSessionKeys] = useState<Record<GameRoute, number>>({ pazaak: 0, 'pazaak-multiplayer': 0, sabacc: 0, dejarik: 0 });
+  const [rulesFor, setRulesFor] = useState<'pazaak' | 'sabacc' | 'dejarik' | null>(null);
+
+  const navigate = (next: Route) => {
+    // Rules for the game you are playing open as an overlay instead of leaving the table
+    if (next === 'pazaak-rules' && (route === 'pazaak' || route === 'pazaak-multiplayer')) { setRulesFor('pazaak'); return; }
+    if (next === 'sabacc-rules' && route === 'sabacc') { setRulesFor('sabacc'); return; }
+    if (next === 'dejarik-rules' && route === 'dejarik') { setRulesFor('dejarik'); return; }
+    if (isGameRoute(next)) setMountedGames(g => (g.includes(next) ? g : [...g, next]));
+    setRoute(next);
+  };
+  const goHome = () => setRoute('home');
+  /** Explicitly leave a game: discard its session and go home. */
+  const exitGame = (game: GameRoute) => {
+    setMountedGames(g => g.filter(r => r !== game));
+    setSessionKeys(k => ({ ...k, [game]: k[game] + 1 }));
+    setRoute('home');
   };
 
-  const handleMultiplayerGameStart = () => {
-    // Retained for compatibility; actual transition determined by multiplayer context phase
-    console.log('🎮 Multiplayer start callback fired');
+  const toggleSidebar = () => {
+    setSidebarOpen(open => {
+      try { localStorage.setItem(SIDEBAR_KEY, String(!open)); } catch { /* ignore */ }
+      return !open;
+    });
   };
 
-  const handleBackToMenu = () => {
-    setCurrentGame('menu');
-  };
-
-  // No modal handlers needed for rules
-
-  const toggleViewMode = () => {
-    setViewMode(viewMode === 'normal' ? 'sidebar' : 'normal');
-  };
-
-  const AppContent = () => {
-    const { showToast } = useNotifications();
-    const multiplayer = useMultiplayer();
-
-    const renderGameMenu = () => (
-      <div className={styles.menuGrid}>
-        {/* Pazaak Game Card */}
-        <Card className={styles.gameCard}>
-          <CardHeader
-            header={
-              <div>
-                <div className={styles.gameTitle}>
-                  <Title1>Pazaak</Title1>
-                  <Badge appearance="filled" color="success">Available</Badge>
-                </div>
-                <Body1 className={styles.gameDescription}>
-                  Classic card game from Knights of the Old Republic. 
-                  Reach exactly 20 points without going over using number cards and side deck modifiers.
-                </Body1>
-                <div className={styles.gameActions}>
-                  <Button
-                    appearance="primary"
-                    icon={<Bot24Regular />}
-                    onClick={() => {
-                      handleGameSelect('pazaak');
-                      showToast({
-                        type: 'success',
-                        title: 'Game Starting',
-                        message: 'Loading Pazaak vs AI...'
-                      });
-                    }}
-                  >
-                    Play vs AI
-                  </Button>
-                  <Button
-                    appearance="secondary"
-                    icon={<Group24Regular />}
-                    onClick={() => {
-                      handleGameSelect('pazaak-multiplayer');
-                      showToast({
-                        type: 'success',
-                        title: 'Multiplayer Starting',
-                        message: 'Loading Pazaak Multiplayer...'
-                      });
-                    }}
-                  >
-                    Multiplayer
-                  </Button>
-                  <Button
-                    appearance="outline"
-                    onClick={() => handleGameSelect('pazaak-rules')}
-                  >
-                    Rules
-                  </Button>
-                </div>
-              </div>
-            }
-          />
-        </Card>
-
-        {/* Corellian Spike Sabacc Card */}
-        <Card className={styles.gameCard}>
-          <CardHeader
-            header={
-              <div>
-                <div className={styles.gameTitle}>
-                  <Title1>Corellian Spike Sabacc</Title1>
-                  <Badge appearance="filled" color="warning">Coming Soon</Badge>
-                </div>
-                <Body1 className={styles.gameDescription}>
-                  The variant seen in Solo and Galaxy's Edge. 
-                  Use 62 cards to get closest to zero with positive and negative values.
-                </Body1>
-                <div className={styles.gameActions}>
-                  <Button icon={<Bot24Regular />} disabled>Play vs AI</Button>
-                  <Button icon={<Group24Regular />} disabled>Multiplayer</Button>
-                </div>
-              </div>
-            }
-          />
-        </Card>
-
-        {/* Kessel Sabacc Card */}
-        <Card className={styles.gameCard}>
-          <CardHeader
-            header={
-              <div>
-                <div className={styles.gameTitle}>
-                  <Title1>Kessel Sabacc</Title1>
-                  <Badge appearance="filled" color="warning">Coming Soon</Badge>
-                </div>
-                <Body1 className={styles.gameDescription}>
-                  Ubisoft variant inspired by Corellian Spike. 
-                  Strategic gameplay with unique card mechanics and betting rounds.
-                </Body1>
-                <div className={styles.gameActions}>
-                  <Button icon={<Bot24Regular />} disabled>Play vs AI</Button>
-                  <Button icon={<Group24Regular />} disabled>Multiplayer</Button>
-                </div>
-              </div>
-            }
-          />
-        </Card>
-      </div>
-    );
-
-    const renderCurrentGame = () => {
-      switch (currentGame) {
-        case 'pazaak':
-          return <PazaakGameLayout />;
-        case 'pazaak-multiplayer':
-          return multiplayer.state.gamePhase === 'playing'
-            ? <PazaakGameLayout initialMode="multiplayer" />
-            : <MultiplayerSetup onGameStart={handleMultiplayerGameStart} />;
-        case 'pazaak-rules':
-          return (
-            <PazaakRules
-              onBack={() => handleBackToMenu()}
-              onPlayAI={() => handleGameSelect('pazaak')}
-              onPlayPvP={() => handleGameSelect('pazaak-multiplayer')}
-            />
-          );
-        case 'sabacc-spike':
-        case 'sabacc-kessel':
-          return (
-            <div className={styles.comingSoon}>
-              <Text size={600}>Coming Soon!</Text>
-              <Button onClick={handleBackToMenu}>Back to Menu</Button>
-            </div>
-          );
-        default:
-          return renderGameMenu();
-      }
-    };
-
-    if (viewMode === 'sidebar' && currentGame === 'menu') {
-      return (
-        <div className={styles.sidebarLayout}>
-          <AppNavigation
-            currentGame={currentGame}
-            onGameSelect={handleGameSelect}
-            
-          />
-          <div className={styles.contentWithSidebar}>
-            {renderCurrentGame()}
-          </div>
-        </div>
-      );
+  const renderGame = (game: GameRoute) => {
+    switch (game) {
+      case 'pazaak':
+        return <PazaakGameLayout onOpenMultiplayer={() => navigate('pazaak-multiplayer')} onOpenRules={() => setRulesFor('pazaak')} onExit={() => exitGame('pazaak')} />;
+      case 'pazaak-multiplayer':
+        return multiplayer.state.gamePhase === 'playing'
+          ? <PazaakGameLayout initialMode="multiplayer" onOpenMultiplayer={() => navigate('pazaak-multiplayer')} onOpenRules={() => setRulesFor('pazaak')} onExit={() => exitGame('pazaak-multiplayer')} />
+          : <MultiplayerSetup onGameStart={() => { /* screen switches when the multiplayer phase becomes 'playing' */ }} />;
+      case 'sabacc':
+        return <SabaccGameLayout onExit={() => exitGame('sabacc')} onOpenRules={() => setRulesFor('sabacc')} />;
+      case 'dejarik':
+        return <DejarikGameLayout onExit={() => exitGame('dejarik')} onOpenRules={() => setRulesFor('dejarik')} />;
     }
-
-    return (
-      <div className={styles.normalLayout}>
-        {/* Header */}
-        <div className={styles.header}>
-          <div className={styles.headerLeft}>
-            <Games24Regular />
-            <Title1>Star Wars Card Games</Title1>
-            
-            {/* Toggle sidebar view for menu */}
-            {currentGame === 'menu' && (
-              <Button
-                icon={<Navigation24Regular />}
-                appearance="subtle"
-                onClick={toggleViewMode}
-              >
-                {viewMode === 'normal' ? 'Sidebar View' : 'Grid View'}
-              </Button>
-            )}
-          </div>
-          <div className={styles.headerRight}>
-            {/* Session/Multiplayer Controls */}
-            <Menu>
-              <MenuTrigger disableButtonEnhancement>
-                <Button 
-                  icon={<People24Regular />}
-                  disabled
-                >
-                  Session: {sessionMode === 'offline' ? 'Offline' : sessionMode === 'host' ? 'Hosting' : 'Connected'}
-                </Button>
-              </MenuTrigger>
-              <MenuPopover>
-                <MenuList>
-                  <MenuItem onClick={() => setSessionMode('offline')}>
-                    Play Offline
-                  </MenuItem>
-                  <MenuItem onClick={() => setSessionMode('host')} disabled>
-                    Host Game
-                  </MenuItem>
-                  <MenuItem onClick={() => setSessionMode('join')} disabled>
-                    Join Game
-                  </MenuItem>
-                </MenuList>
-              </MenuPopover>
-            </Menu>
-
-            {/* Settings Menu */}
-            <Menu>
-              <MenuTrigger disableButtonEnhancement>
-                <Button icon={<Settings24Regular />} />
-              </MenuTrigger>
-              <MenuPopover>
-                <MenuList>
-                  <MenuItem disabled>Sound Effects</MenuItem>
-                  <MenuItem disabled>Background Music</MenuItem>
-                  <Divider />
-                  <MenuItem onClick={() => handleGameSelect('pazaak-rules')}>Game Rules</MenuItem>
-                </MenuList>
-              </MenuPopover>
-            </Menu>
-
-            {/* Back to Menu (only show when in a game) */}
-            {currentGame !== 'menu' && (
-              <Button onClick={handleBackToMenu}>
-                Back to Menu
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Content */}
-        <div className={currentGame === 'menu' ? styles.content : styles.gameContent}>
-          {renderCurrentGame()}
-        </div>
-  {/* Rules modal removed */}
-      </div>
-    );
   };
+
+  const renderPage = () => {
+    switch (route) {
+      case 'pazaak-rules':
+        return <PazaakRules onBack={goHome} onPlayAI={() => navigate('pazaak')} onPlayPvP={() => navigate('pazaak-multiplayer')} />;
+      case 'sabacc-rules':
+        return <SabaccRules onBack={goHome} onPlay={() => navigate('sabacc')} />;
+      case 'dejarik-rules':
+        return <DejarikRules onBack={goHome} onPlay={() => navigate('dejarik')} />;
+      case 'home':
+        return <HomePage onNavigate={navigate} />;
+      default:
+        return null;
+    }
+  };
+
+  const info = ROUTES[route];
+  const isGameScreen = isGameRoute(route);
 
   return (
-    <FluentProvider theme={webLightTheme}>
-      <NotificationProvider>
-        <MultiplayerProvider>
-          <div className={styles.appContainer}>
-            <AppContent />
-            <AudioPlayer 
-              title="Card Game Music"
-              autoPlay={true}
-              loop={true}
-              volume={0.3}
-            />
-          </div>
-        </MultiplayerProvider>
-      </NotificationProvider>
-    </FluentProvider>
+    <div className={styles.app}>
+      <header className={styles.header}>
+        <div className={styles.headerLeft}>
+          <Tooltip content={sidebarOpen ? 'Hide menu' : 'Show menu'} relationship="label">
+            <Button appearance="subtle" icon={<Navigation24Regular />} onClick={toggleSidebar} aria-expanded={sidebarOpen} />
+          </Tooltip>
+          <Breadcrumb aria-label="Location" size="large">
+            <BreadcrumbItem>
+              <BreadcrumbButton icon={<Games24Regular />} onClick={goHome} current={route === 'home'}>
+                <span className={styles.brandText}>Star Wars Card Games</span>
+              </BreadcrumbButton>
+            </BreadcrumbItem>
+            {info.game && (
+              <span className={styles.crumbs}>
+                <BreadcrumbDivider />
+                <BreadcrumbItem>
+                  <Text weight="semibold">{info.game}</Text>
+                </BreadcrumbItem>
+                <BreadcrumbDivider />
+                <BreadcrumbItem>
+                  <BreadcrumbButton current>{info.label}</BreadcrumbButton>
+                </BreadcrumbItem>
+              </span>
+            )}
+          </Breadcrumb>
+        </div>
+        <div className={styles.headerRight}>
+          <AudioMenu />
+          <Menu
+            checkedValues={{ theme: [mode], scale: [String(uiScale)] }}
+            onCheckedValueChange={(_, data) => {
+              if (data.name === 'theme') setMode(data.checkedItems[0] as ThemeMode);
+              if (data.name === 'scale') {
+                const v = data.checkedItems[0];
+                setUiScale(v === 'auto' ? 'auto' : (Number(v) as UiScale));
+              }
+            }}
+          >
+            <MenuTrigger disableButtonEnhancement>
+              <Tooltip content="Display" relationship="label">
+                <Button appearance="subtle" icon={<DarkTheme24Regular />} aria-label="Display settings" />
+              </Tooltip>
+            </MenuTrigger>
+            <MenuPopover>
+              <MenuList>
+                <MenuGroup>
+                  <MenuGroupHeader>Theme</MenuGroupHeader>
+                  <MenuItemRadio name="theme" value="system" icon={<Desktop20Regular />}>System</MenuItemRadio>
+                  <MenuItemRadio name="theme" value="light" icon={<WeatherSunny20Regular />}>Light</MenuItemRadio>
+                  <MenuItemRadio name="theme" value="dark" icon={<WeatherMoon20Regular />}>Dark</MenuItemRadio>
+                </MenuGroup>
+                <MenuDivider />
+                <MenuGroup>
+                  <MenuGroupHeader>Interface size</MenuGroupHeader>
+                  {UI_SCALES.map(sc => (
+                    <MenuItemRadio key={String(sc)} name="scale" value={String(sc)}>
+                      {sc === 'auto' ? `Auto (${Math.round(zoom * 100)}%)` : `${Math.round(sc * 100)}%`}
+                    </MenuItemRadio>
+                  ))}
+                </MenuGroup>
+              </MenuList>
+            </MenuPopover>
+          </Menu>
+        </div>
+      </header>
+
+      <div className={styles.body}>
+        {sidebarOpen && <AppNavigation route={route} onNavigate={navigate} />}
+        <main className={isGameScreen ? styles.gameContent : styles.content}>
+          {mountedGames.map(game => (
+            <div key={`${game}-${sessionKeys[game]}`} style={{ display: route === game ? 'block' : 'none', height: '100%' }}>
+              <ScreenActiveContext.Provider value={route === game}>
+                {renderGame(game)}
+              </ScreenActiveContext.Provider>
+            </div>
+          ))}
+          {!isGameScreen && renderPage()}
+        </main>
+        <RulesDialog
+          open={rulesFor !== null}
+          title={rulesFor === 'sabacc' ? 'Corellian Spike Sabacc rules' : rulesFor === 'dejarik' ? 'Dejarik rules' : 'Pazaak rules'}
+          onClose={() => setRulesFor(null)}
+        >
+          {rulesFor === 'pazaak' && <PazaakRules embedded onBack={() => setRulesFor(null)} onPlayAI={() => setRulesFor(null)} onPlayPvP={() => setRulesFor(null)} />}
+          {rulesFor === 'sabacc' && <SabaccRules embedded onBack={() => setRulesFor(null)} onPlay={() => setRulesFor(null)} />}
+          {rulesFor === 'dejarik' && <DejarikRules embedded onBack={() => setRulesFor(null)} onPlay={() => setRulesFor(null)} />}
+        </RulesDialog>
+      </div>
+    </div>
+  );
+};
+
+function App() {
+  return (
+    <NotificationProvider>
+      <MultiplayerProvider>
+        <SvgDefs />
+        <AppContent />
+      </MultiplayerProvider>
+    </NotificationProvider>
   );
 }
 

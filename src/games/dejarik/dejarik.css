@@ -1,0 +1,127 @@
+/* Dejarik table. Sizes come from the shell's container size, so the board stays square and as
+   large as the screen allows from 1280×720 up to 4K. */
+
+.dj-shell {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  container-type: size;
+  --dj-pad: clamp(6px, 1cqmin, 24px);
+  --dj-side: clamp(290px, 30cqw, 560px);
+}
+
+.dj-layout {
+  height: 100%;
+  box-sizing: border-box;
+  padding: var(--dj-pad);
+  gap: var(--dj-pad);
+  display: grid;
+  grid-template-columns: auto var(--dj-side);
+  justify-content: center;
+  align-items: center;
+}
+
+.dj-board-wrap {
+  width: min(calc(100cqh - 2 * var(--dj-pad)), calc(100cqw - var(--dj-side) - 3 * var(--dj-pad)));
+  aspect-ratio: 1;
+}
+
+.dj-board { width: 100%; height: 100%; display: block; overflow: visible; }
+
+.dj-side {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--dj-pad);
+}
+
+@container (max-width: 760px) {
+  .dj-layout { grid-template-columns: 1fr; align-items: start; overflow-y: auto; }
+  .dj-board-wrap { width: calc(100cqw - 2 * var(--dj-pad)); }
+  .dj-side { height: auto; }
+  .dj-logpanel { max-height: 40cqh; }
+}
+
+.dj-panel {
+  background: linear-gradient(180deg, rgba(14, 24, 38, 0.8), rgba(7, 13, 22, 0.84));
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(127, 216, 255, 0.18);
+  border-radius: 12px;
+  padding: clamp(8px, 0.8cqw, 20px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.dj-status { display: flex; flex-direction: column; gap: 8px; }
+.dj-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.dj-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  border-left: 3px solid var(--team);
+  background: rgba(255, 255, 255, 0.02);
+}
+.dj-player--active {
+  border-color: color-mix(in srgb, var(--team) 55%, transparent);
+  border-left-color: var(--team);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--team) 25%, transparent);
+}
+.dj-player-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.dj-swatch {
+  width: 2.6em; height: 2.6em; border-radius: 50%; flex-shrink: 0;
+  background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--team) 80%, white), var(--team) 45%, #051018 100%);
+  box-shadow: 0 0 10px var(--team);
+}
+.dj-roster { display: flex; gap: 4px; }
+.dj-gone { opacity: 0.2; filter: grayscale(1); }
+.dj-warn { color: #ffcc47; }
+.dj-turn-tag {
+  font-size: 0.8em; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+  color: var(--team); display: inline-flex; align-items: center; gap: 4px;
+}
+
+.dj-prompt { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 2.4em; flex-wrap: wrap; }
+
+.dj-chart { display: flex; flex-direction: column; gap: 6px; }
+.dj-chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.dj-chart-chip {
+  display: flex; align-items: center; gap: 6px; text-align: left;
+  padding: 3px 6px; border-radius: 8px; border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.03); color: inherit; font: inherit; font-size: 0.9em; cursor: pointer;
+}
+.dj-chart-chip:hover { border-color: rgba(127, 216, 255, 0.3); }
+.dj-chart-chip:focus-visible { outline: 2px solid #7fd8ff; outline-offset: 1px; }
+.dj-chart-chip--on { border-color: rgba(127, 216, 255, 0.6); background: rgba(127, 216, 255, 0.1); }
+.dj-chart-detail { line-height: 1.3; min-height: 2.8em; }
+
+.dj-logpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.dj-log { overflow-y: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+
+/* Board */
+.dj-tile { cursor: default; transition: fill-opacity 150ms ease; }
+.dj-tile--act { cursor: pointer; }
+.dj-tile--act:hover { fill-opacity: 1; }
+.dj-tile:focus-visible { outline: none; stroke: #fff; stroke-width: 1.4; }
+
+.dj-piece { transition: transform 420ms cubic-bezier(.2, .8, .2, 1); cursor: default; }
+.dj-piece--mine { cursor: pointer; }
+.dj-piece--mine:hover .dj-holo { opacity: 1; }
+.dj-holo { opacity: 0.9; animation: dj-flicker 4s infinite; }
+.dj-piece--selected .dj-holo { opacity: 1; }
+
+.dj-pulse { animation: dj-pulse 1.4s ease-in-out infinite; }
+.dj-spin { transform-box: fill-box; transform-origin: center; animation: dj-spin 6s linear infinite; }
+.dj-core { animation: dj-pulse 3s ease-in-out infinite; }
+
+@keyframes dj-pulse { 50% { opacity: 0.45; } }
+@keyframes dj-spin { to { transform: rotate(360deg); } }
+@keyframes dj-flicker { 0%, 92%, 100% { opacity: 0.9; } 94% { opacity: 0.55; } 96% { opacity: 0.95; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dj-pulse, .dj-spin, .dj-core, .dj-holo { animation: none; }
+  .dj-piece { transition: none; }
+}

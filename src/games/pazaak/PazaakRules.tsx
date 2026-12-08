@@ -1,96 +1,106 @@
 import React from 'react';
-import { makeStyles, tokens, Title1, Text, Button, Body1 } from '@fluentui/react-components';
+import { Body1, Button, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text, Title1, Title3, makeStyles, tokens } from '@fluentui/react-components';
 
 interface PazaakRulesProps {
   onBack: () => void;
   onPlayAI: () => void;
   onPlayPvP: () => void;
+  /** Rendered inside the rules dialog: no page navigation buttons or page title */
+  embedded?: boolean;
 }
 
+// Same reading column and type scale as the Sabacc rules page
 const useStyles = makeStyles({
-  container: {
+  page: {
+    maxWidth: '1100px',
+    margin: '0 auto',
+    padding: 'clamp(16px, calc(2 * var(--vw)), 48px)',
     display: 'flex',
     flexDirection: 'column',
-    height: '100%',
-    padding: tokens.spacingVerticalXL,
     gap: tokens.spacingVerticalL,
-    overflowY: 'auto',
   },
-  section: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalXS,
-  },
-  actions: {
-    display: 'flex',
-    gap: tokens.spacingHorizontalS,
-    flexWrap: 'wrap',
-  },
-  list: {
-    marginTop: 0,
-    marginBottom: tokens.spacingVerticalM,
-  },
+  section: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
+  list: { margin: 0, paddingLeft: '1.4em', display: 'flex', flexDirection: 'column', gap: '4px' },
+  actions: { display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
 });
 
-const PazaakRules: React.FC<PazaakRulesProps> = ({ onBack, onPlayAI, onPlayPvP }) => {
+const SIDE_CARDS: Array<[string, string]> = [
+  ['Plus (+1 to +6)', 'Adds its value to your total.'],
+  ['Minus (−1 to −6)', 'Subtracts its value from your total.'],
+  ['Dual (±1 to ±6)', 'Choose + or − when you play it. A deck may hold at most 2.'],
+  ['Variable (±1/2)', 'Choose +1, −1, +2 or −2 when you play it.'],
+  ['Flip 2&4 / Flip 3&6', 'Inverts the sign of every matching card on both boards.'],
+  ['Double', 'Adds the value of your last main-deck card again.'],
+  ['Tiebreaker (±1)', 'Counts as ±1, and wins the round if the totals end up tied.'],
+];
+
+const PazaakRules: React.FC<PazaakRulesProps> = ({ onBack, onPlayAI, onPlayPvP, embedded = false }) => {
   const styles = useStyles();
   return (
-    <div className={styles.container}>
-      <div className={styles.actions}>
-        <Button onClick={onBack}>Back</Button>
-        <Button appearance="primary" onClick={onPlayAI}>Play vs AI</Button>
-        <Button appearance="secondary" onClick={onPlayPvP}>Multiplayer</Button>
-      </div>
-      <div className={styles.section}>
-        <Title1>Pazaak Rules</Title1>
-        <Body1>Pazaak is a strategic number card game. Reach a total as close to 20 as possible without going over. Win 3 rounds to claim victory.</Body1>
-      </div>
-      <div className={styles.section}>
-        <Text weight="semibold">Objective</Text>
-        <Text size={200}>Accumulate a total ≤ 20 that is higher than your opponent's. Going over 20 is a bust.</Text>
-      </div>
-      <div className={styles.section}>
-        <Text weight="semibold">Round Flow</Text>
+    <div className={styles.page}>
+      {!embedded && (
+        <div className={styles.actions}>
+          <Button onClick={onBack}>Home</Button>
+          <Button appearance="primary" onClick={onPlayAI}>Play vs AI</Button>
+          <Button onClick={onPlayPvP}>Multiplayer</Button>
+        </div>
+      )}
+      {!embedded && <Title1>Pazaak rules</Title1>}
+      <Body1>Finish each round with a total closer to 20 than your opponent without going over. The first player to win 3 rounds wins the match.</Body1>
+
+      <section className={styles.section}>
+        <Title3>The cards</Title3>
+        <Text>The shared main deck has 40 cards: four each of 1 to 10. Before the match you build a side deck of 10 cards; 4 of them are dealt to you at random and form your hand for the whole match. Each side card can be used once.</Text>
+      </section>
+
+      <section className={styles.section}>
+        <Title3>Your turn</Title3>
         <ol className={styles.list}>
-          <li><Text size={200}>Start of your turn: draw exactly one main deck card (unless Standing or already busted).</Text></li>
-          <li><Text size={200}>Optional: play ONE side card from your side deck (after drawing).</Text></li>
-          <li><Text size={200}>Choose: Stand to lock your total, or End Turn to continue next round of turns.</Text></li>
+          <li><Text>Draw one card from the main deck onto your board.</Text></li>
+          <li><Text>Optionally play one side card from your hand.</Text></li>
+          <li><Text><b>Stand</b> to lock in your total, or <b>end your turn</b> to draw again next turn.</Text></li>
         </ol>
-        <Text size={200}>When both players have stood, or one busts, the round resolves.</Text>
-      </div>
-      <div className={styles.section}>
-        <Text weight="semibold">Side Deck Selection & Dealing</Text>
-        <Text size={200}>You first select 10 side cards. At game start ONLY 4 of those 10 are randomly dealt to you; the remaining 6 are discarded for the entire match in this implementation (they are not drawn later between rounds). Manage flexibility carefully—dual cards are capped to reduce volatility.</Text>
-      </div>
-      <div className={styles.section}>
-        <Text weight="semibold">Side Card Types</Text>
-        <ul className={styles.list}>
-          <li><Text size={200}>Plus (+X): Add X to your total.</Text></li>
-          <li><Text size={200}>Minus (-X): Subtract X from your total.</Text></li>
-          <li><Text size={200}>Dual (±X): Choose +X or -X when played.</Text></li>
-          <li><Text size={200}>Variable (±X / ±Y): Choose one of two magnitudes and polarities.</Text></li>
-          <li><Text size={200}>Flip (2&4 or 3&6): Inverts those specific main deck card values already on your board.</Text></li>
-          <li><Text size={200}>Double (x2): Doubles the value of the most recently drawn main deck card.</Text></li>
-          <li><Text size={200}>Tiebreaker (±1 TIE): Adjusts your total by 1 to break a tie in your favor.</Text></li>
-        </ul>
-      </div>
-      <div className={styles.section}>
-        <Text weight="semibold">Standing & Busting</Text>
-        <Text size={200}>Standing freezes your score; you cannot draw or play more side cards. A bust (&gt;20) immediately ends your participation in that round.</Text>
-      </div>
-      <div className={styles.section}>
-        <Text weight="semibold">Winning a Round</Text>
-        <Text size={200}>Highest non-busted total wins. Exact 20 auto-stands. If both bust, the round is void. If both stand at the same total and no tiebreaker applies, the round is a draw (implementation dependent).</Text>
-      </div>
-      <div className={styles.section}>
-        <Text weight="semibold">Multiplayer Notes</Text>
-        <Text size={200}>Side decks are hidden from the opponent until cards are played. Turn structure mirrors solo play; strategic timing of side cards is key.</Text>
-      </div>
-      <div className={styles.actions}>
-        <Button onClick={onBack}>Back</Button>
-        <Button appearance="primary" onClick={onPlayAI}>Play vs AI</Button>
-        <Button appearance="secondary" onClick={onPlayPvP}>Multiplayer</Button>
-      </div>
+        <Text>Once your opponent stands, you keep taking turns until you stand or bust. The starting player alternates each round.</Text>
+      </section>
+
+      <section className={styles.section}>
+        <Title3>Side cards</Title3>
+        <Table size="small" aria-label="Side card types">
+          <TableHeader>
+            <TableRow>
+              <TableHeaderCell>Card</TableHeaderCell>
+              <TableHeaderCell>Effect</TableHeaderCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {SIDE_CARDS.map(([name, desc]) => (
+              <TableRow key={name}>
+                <TableCell><b>{name}</b></TableCell>
+                <TableCell>{desc}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </section>
+
+      <section className={styles.section}>
+        <Title3>Standing and busting</Title3>
+        <ol className={styles.list}>
+          <li><Text>Hitting exactly 20 stands you automatically.</Text></li>
+          <li><Text>Drawing over 20 is not yet a bust: you can still play a side card that turn to get back to 20 or under. If you are still over 20 when your turn ends, you bust and lose the round.</Text></li>
+          <li><Text>Filling all 9 board spaces without going over 20 wins the round outright.</Text></li>
+        </ol>
+      </section>
+
+      <section className={styles.section}>
+        <Title3>Winning a round</Title3>
+        <Text>When both players have stood, the higher total wins. A tie goes to the player who played a Tiebreaker; otherwise the round is void and replayed.</Text>
+      </section>
+
+      <section className={styles.section}>
+        <Title3>Multiplayer</Title3>
+        <Text>Your side-card hand is hidden from your opponent until you play a card. The turn structure is the same as against the AI.</Text>
+      </section>
     </div>
   );
 };

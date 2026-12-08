@@ -7,6 +7,7 @@ import {
   type ReactNode,
   useRef,
   useReducer,
+  useLayoutEffect,
 } from 'react';
 import { PeerConnectionManager, type PeerMessage } from '../utils/peerConnection';
 import { useNotifications } from '../hooks/useNotifications';
@@ -84,7 +85,10 @@ const initialState: MultiplayerState = multiplayerInitialState;
 export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [state, setState] = useState<MultiplayerState>(initialState);
   const stateRef = useRef(state);
-  stateRef.current = state; // Keep ref updated on every render
+  // Keep the ref in sync after each commit (message handlers read the latest state through it)
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   const peerManagerRef = useRef<PeerConnectionManager | null>(null);
   const [, forceUpdate] = useReducer(x => x + 1, 0); // Force re-render on ref change
@@ -94,7 +98,7 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
   const { showToast } = useNotifications();
 
   const handleMessage = useCallback((message: PeerMessage, peerId: string) => {
-    console.log(`📬 Handling message from ${peerId}:`, message);
+    console.log(`Handling message from ${peerId}:`, message);
     const peerManager = peerManagerRef.current;
     const currentState = stateRef.current;
 
@@ -102,7 +106,7 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
       case 'PLAYER_JOINED': {
         if (!currentState.isHost) return;
 
-        console.log('🎮 Host received PLAYER_JOINED:', message.playerName);
+        console.log('Host received PLAYER_JOINED:', message.playerName);
         const newPlayerName = message.playerName;
 
         // Rebuild player list ensuring host is present (guards against rare render race)
@@ -133,7 +137,7 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
         });
         
         if (peerManager) {
-          console.log('📤 Host broadcasting PLAYER_LIST_SYNC to all peers.');
+          console.log('Host broadcasting PLAYER_LIST_SYNC to all peers.');
           const syncMessage: PeerMessage = {
             type: 'PLAYER_LIST_SYNC',
             players: updatedPlayers,
@@ -147,7 +151,7 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
       }
         
       case 'PLAYER_LIST_SYNC':
-        console.log('📥 Client received PLAYER_LIST_SYNC:', message.players);
+        console.log('Client received PLAYER_LIST_SYNC:', message.players);
         setState(prev => {
           // Initialize stage status for all players if not already present
           const newStageStatus = new Map(prev.playerStageStatus);
@@ -171,7 +175,7 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
         break;
 
       case 'PLAYER_READY': {
-        console.log('📨 Received player ready:', message.playerId, 'ready:', message.ready);
+        console.log('Received player ready:', message.playerId, 'ready:', message.ready);
         const { playerId, ready } = message;
         
         setState(prev => {
@@ -194,12 +198,12 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
       }
         
       case 'GAME_START': {
-        console.log('🎉 Game is starting! Transitioning to side deck selection.');
+        console.log('Game is starting! Transitioning to side deck selection.');
         // Host creates game instance immediately so side deck IDs can map to actual generated sideCards
         if (currentState.isHost && !pazaakGameRef.current) {
           try {
             pazaakGameRef.current = new PazaakGame(currentState.connectedPlayers);
-            console.log('🛠️ Host initialized game instance for side deck selection');
+            console.log('Host initialized game instance for side deck selection');
           } catch (e) {
             console.error('Failed to pre-initialize game:', e);
           }
@@ -233,7 +237,7 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
             newSideDecks.has(player)
           );
 
-          console.log('🔍 Side deck selection check:', {
+          console.log('Side deck selection check:', {
             connectedPlayers: prev.connectedPlayers,
             playersWithDecks: Array.from(newSideDecks.keys()),
             allPlayersSelected
@@ -271,7 +275,7 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
 
       case 'CLIENT_ACTION': {
         if (!currentState.isHost || !peerManager) break;
-  const { action } = message as { action?: { type?: string; cardId?: string; modifier?: 'positive' | 'negative'; playerName?: string } };
+        const { action } = message as { action?: { type?: string; cardId?: string; modifier?: 'positive' | 'negative'; magnitude?: number; playerName?: string } };
         // Host applies action to game and broadcasts new state
         if (!pazaakGameRef.current) {
           console.warn('No game instance on host to apply action');
@@ -288,14 +292,16 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
             // Distinguish: host actions processed via sendGameAction path below (not CLIENT_ACTION)
             actingPlayerId = `player-1`;
           }
+          // Client actions can never act for the host's seat (player-0); the engine enforces turn order.
+          if (actingPlayerId === 'player-0') actingPlayerId = undefined;
           if (action && action.type === 'drawCard' && actingPlayerId) {
             pazaakGameRef.current.dealCard(actingPlayerId);
           } else if (action && action.type === 'useSideCard' && actingPlayerId && action.cardId) {
-            pazaakGameRef.current.useSideCard(actingPlayerId, action.cardId, action.modifier);
+            pazaakGameRef.current.useSideCard(actingPlayerId, action.cardId, action.modifier, action.magnitude);
           } else if (action && action.type === 'stand' && actingPlayerId) {
             pazaakGameRef.current.stand(actingPlayerId);
-          } else if (action && action.type === 'endTurn') {
-            (pazaakGameRef.current as unknown as { endTurn: () => void }).endTurn();
+          } else if (action && action.type === 'endTurn' && actingPlayerId) {
+            pazaakGameRef.current.endTurn(actingPlayerId);
           } else if (action && action.type === 'nextRound') {
             pazaakGameRef.current.startNextRound();
           }
@@ -348,19 +354,19 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
   }, [showToast]);
 
   const handlePeerConnected = useCallback((peerId: string) => {
-    console.log('✅ Peer connected:', peerId);
+    console.log('Peer connected:', peerId);
     const currentState = stateRef.current;
     if (currentState.isHost) {
-      console.log('➕ Host sees new client connected:', peerId);
+      console.log('Host sees new client connected:', peerId);
     } else {
-      console.log('🔗 Client is now connected to host.');
+      console.log('Client is now connected to host.');
       // Client doesn't set isConnected here, waits for PLAYER_LIST_SYNC
     }
     forceUpdate();
   }, []);
 
   const handlePeerDisconnected = useCallback((peerId: string, playerName?: string) => {
-    console.log(`❌ Peer disconnected: ${peerId} (${playerName || 'unknown'})`);
+    console.log(`Peer disconnected: ${peerId} (${playerName || 'unknown'})`);
     const currentState = stateRef.current;
     
     const playerToDisconnect = playerName || currentState.connectedPlayers.find(p => p === peerId) || peerId;
@@ -393,14 +399,14 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
   }, [showToast]);
 
   const handleError = useCallback((error: Error) => {
-    console.error('💥 Multiplayer Error:', error);
+    console.error('Multiplayer Error:', error);
     showToast({ type: 'error', title: 'Connection Error', message: error.message });
     setState(prev => ({ ...prev, isConnected: false }));
     forceUpdate();
   }, [showToast]);
 
   const createRoom = useCallback(async (playerName: string): Promise<string> => {
-    console.log('👑 Creating room for:', playerName);
+    console.log('Creating room for:', playerName);
     if (peerManagerRef.current) {
       peerManagerRef.current.disconnect();
     }
@@ -429,14 +435,14 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
       showToast({ type: 'success', title: 'Room Created', message: `Room ${newRoomId} is live!` });
       return newRoomId;
     } catch (error) {
-      console.error('❌ Failed to create room:', error);
+      console.error('Failed to create room:', error);
       handleError(error as Error);
       throw error;
     }
   }, [handleMessage, handlePeerConnected, handlePeerDisconnected, handleError, showToast]);
 
   const joinRoom = useCallback(async (roomId: string, playerName: string) => {
-    console.log('🚪 Joining room:', roomId, 'as:', playerName);
+    console.log('Joining room:', roomId, 'as:', playerName);
     if (peerManagerRef.current) {
       peerManagerRef.current.disconnect();
     }
@@ -463,14 +469,14 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
       forceUpdate();
       showToast({ type: 'info', title: 'Joining Room', message: `Connecting to ${roomId}...` });
     } catch (error) {
-      console.error('❌ Failed to join room:', error);
+      console.error('Failed to join room:', error);
       handleError(error as Error);
       throw error;
     }
   }, [handleMessage, handlePeerConnected, handlePeerDisconnected, handleError, showToast]);
 
   const leaveRoom = useCallback(() => {
-    console.log('👋 Leaving room...');
+    console.log('Leaving room...');
     if (peerManagerRef.current) {
       peerManagerRef.current.disconnect();
       peerManagerRef.current = null;
@@ -484,7 +490,7 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
     const { isHost, playerName, peerId } = stateRef.current;
     if (!peerManager || !playerName) return;
 
-    console.log(`🙋 ${playerName} is setting ready status to: ${ready}`);
+    console.log(`${playerName} is setting ready status to: ${ready}`);
     const message: PeerMessage = {
       type: 'PLAYER_READY',
       ready,
@@ -506,7 +512,7 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
     const { isHost, peerId } = stateRef.current;
     if (!isHost || !peerManager) return;
 
-    console.log('🚀 Host is starting the game!');
+    console.log('Host is starting the game!');
     const message: PeerMessage = { type: 'GAME_START', timestamp: Date.now() };
     peerManager.sendToAll(message);
     handleMessage(message, peerId!); // Host processes it too
@@ -516,7 +522,7 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
     const peerManager = peerManagerRef.current;
     const { isHost, peerId, connectedPlayers } = stateRef.current;
     if (!isHost || !peerManager) return;
-    console.log('🔄 Restarting multiplayer game (NEW_GAME)');
+    console.log('Restarting multiplayer game (NEW_GAME)');
     // Recreate authoritative game
     try {
       pazaakGameRef.current = new PazaakGame(connectedPlayers);
@@ -552,7 +558,7 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
         try {
           type HostAction = 
             | { type: 'drawCard' }
-            | { type: 'useSideCard'; cardId: string; modifier?: 'positive' | 'negative' }
+            | { type: 'useSideCard'; cardId: string; modifier?: 'positive' | 'negative'; magnitude?: number }
             | { type: 'stand' }
             | { type: 'endTurn' }
             | { type: 'nextRound' };
@@ -562,11 +568,11 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
             case 'drawCard':
               pazaakGameRef.current.dealCard(hostPlayerId); break;
             case 'useSideCard':
-              pazaakGameRef.current.useSideCard(hostPlayerId, a.cardId, a.modifier); break;
+              pazaakGameRef.current.useSideCard(hostPlayerId, a.cardId, a.modifier, a.magnitude); break;
             case 'stand':
               pazaakGameRef.current.stand(hostPlayerId); break;
             case 'endTurn':
-              (pazaakGameRef.current as unknown as { endTurn: () => void }).endTurn(); break;
+              pazaakGameRef.current.endTurn(hostPlayerId); break;
             case 'nextRound':
               pazaakGameRef.current.startNextRound(); break;
           }
@@ -635,7 +641,6 @@ export const MultiplayerProvider: React.FC<{ children: ReactNode }> = ({ childre
   );
 };
 
-// eslint-disable-next-line
 export const useMultiplayer = (): MultiplayerContextValue => {
   const context = useContext(MultiplayerContext);
   if (!context) {

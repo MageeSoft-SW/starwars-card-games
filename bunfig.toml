@@ -1,0 +1,4 @@
+[test]
+# Browser API shims (Audio) for engine tests
+preload = ["./src/tests/testSetup.ts"]
+root = "./src"

@@ -1,17 +1,21 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  Card,
-  CardHeader,
-  Text,
   Button,
-  Badge,
+  FluentProvider,
+  ProgressBar,
+  Text,
+  Title2,
+  Tooltip,
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
-// Icon imports no longer needed after grouped selection redesign
+import { tableTheme } from '../../theme/appTheme';
+import { ArrowShuffle20Regular, Delete20Regular, Checkmark20Filled } from '@fluentui/react-icons';
 import PazaakCardComponent from '../../components/PazaakCard';
+import { describeCardForA11y } from '../../components/pazaakCardText';
+import { FLUID_TYPE, TableSurface } from '../../components/svg';
 import type { SideCard } from './types';
-import { soundEffects } from '../../utils/soundEffects';
+import { sfx } from '../../audio/sfx';
 
 interface SideDeckSelectionProps {
   playerName: string;
@@ -19,419 +23,359 @@ interface SideDeckSelectionProps {
   onSelectionComplete: (selectedCardIds: string[]) => void;
 }
 
+const DECK_SIZE = 10;
+const MAX_DUAL_CARDS = 2;
+
+/** Card widths scale with the viewport so the builder reads well from laptops to 4K. */
+const COLLECTION_CARD_W = 'clamp(64px, calc(5.4 * var(--vw)), 150px)';
+const DECK_CARD_W = 'clamp(56px, calc(6.2 * var(--vw)), 170px)';
+
 const useStyles = makeStyles({
-  content: {
-    flex: 1,
-    display: 'flex',
-    gap: tokens.spacingHorizontalS, // Reduced gap between sections
-    padding: tokens.spacingVerticalM,
+  root: {
+    ...FLUID_TYPE,
+    position: 'relative',
+    height: '100%',
+    width: '100%',
+    backgroundColor: '#05090f',
+    color: tokens.colorNeutralForeground1,
     overflow: 'hidden',
-    minHeight: 0,
-    height: 'calc(100vh - 120px)',
   },
-  availableSection: {
-    flex: 1.2, // Reduced from 2 to balance more equally (60/40 split)
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalS,
-    minHeight: 0,
-    minWidth: 0,
-    height: '100%',
-  },
-  cardGrid: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalXS,
-    padding: tokens.spacingVerticalM,
-    backgroundColor: tokens.colorNeutralBackground2,
-    borderRadius: tokens.borderRadiusLarge,
-    border: `2px solid ${tokens.colorNeutralStroke1}`,
-    overflow: 'auto',
-    flex: 1,
-    minHeight: 0,
-    height: '100%',
-    scrollbarWidth: 'thin',
-  },
-  cardWrapper: {
+  layout: {
     position: 'relative',
-    cursor: 'pointer',
-    transition: 'transform 0.2s ease',
-    ':hover': {
-      transform: 'translateY(-4px)',
-    },
-  },
-  cardWrapperSelected: {
-    position: 'relative',
-    cursor: 'pointer',
-    transition: 'transform 0.2s ease',
-    transform: 'translateY(-4px) scale(1.05)',
-    filter: 'brightness(1.2) drop-shadow(0 0 8px rgba(0, 200, 0, 0.6))',
-    border: '3px solid #00ff00',
-    borderRadius: '8px',
-    ':hover': {
-      transform: 'translateY(-6px) scale(1.08)',
-    },
-  },
-  cardWrapperDisabled: {
-    position: 'relative',
-    cursor: 'not-allowed',
-    opacity: 0.5,
-  },
-  selectionBadge: {
-    position: 'absolute',
-    top: '-8px',
-    right: '-8px',
-    zIndex: 10,
-    pointerEvents: 'none',
-    transform: 'scale(1.2)',
-  },
-  selectedSection: {
-    flex: 1, // Balanced with availableSection for better 60/40 split
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalS,
-    minHeight: 0,
-    minWidth: '450px', // Increased minimum width for better balance
-    maxWidth: 'none', // Removed max width constraint
+    zIndex: 1,
     height: '100%',
-  },
-  selectedGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(5, 1fr)',
-    gridTemplateRows: 'repeat(2, 1fr)',
-    gap: tokens.spacingHorizontalS,
-    padding: tokens.spacingVerticalM,
-    backgroundColor: tokens.colorBrandBackground2,
-    borderRadius: tokens.borderRadiusLarge,
-    border: `2px solid ${tokens.colorBrandStroke1}`,
-    minHeight: '220px',
-    overflow: 'visible',
-    justifyItems: 'center',
-    alignItems: 'center',
+    gridTemplateRows: 'auto 1fr auto',
+    maxWidth: '2400px',
+    margin: '0 auto',
+    boxSizing: 'border-box',
+    padding: 'clamp(12px, calc(1.4 * var(--vw)), 32px)',
+    gap: 'clamp(10px, calc(1.2 * var(--vw)), 28px)',
   },
-  confirmSection: {
+  header: {
+    display: 'flex',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: tokens.spacingHorizontalL,
+    flexWrap: 'wrap',
+  },
+  title: {
+    fontSize: 'clamp(22px, calc(1.8 * var(--vw)), 44px)',
+    lineHeight: 1.15,
+  },
+  subtitle: {
+    display: 'block',
+    marginTop: tokens.spacingVerticalXS,
+    color: tokens.colorNeutralForeground2,
+    fontSize: 'clamp(13px, calc(0.85 * var(--vw)), 20px)',
+    maxWidth: '70ch',
+  },
+  collection: {
+    minHeight: 0,
+    overflowY: 'auto',
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 640px), 1fr))',
+    alignContent: 'start',
+    gap: 'clamp(10px, calc(1 * var(--vw)), 24px)',
+    paddingRight: tokens.spacingHorizontalXS,
+  },
+  group: {
+    backgroundColor: 'rgba(12, 22, 36, 0.62)',
+    backdropFilter: 'blur(6px)',
+    border: '1px solid rgba(127, 216, 255, 0.18)',
+    borderRadius: tokens.borderRadiusXLarge,
+    padding: 'clamp(10px, calc(1 * var(--vw)), 24px)',
     display: 'flex',
     flexDirection: 'column',
-    gap: '4px',
-    flexShrink: 0,
+    gap: 'clamp(8px, calc(0.8 * var(--vw)), 18px)',
   },
-  emptySlot: {
-    width: '95px', // Increased from 80px
-    height: '125px', // Increased from 110px
-    border: `2px dashed ${tokens.colorNeutralStroke1}`,
-    borderRadius: tokens.borderRadiusMedium,
+  groupHeader: {
     display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: tokens.colorNeutralBackground3,
+    alignItems: 'baseline',
+    gap: tokens.spacingHorizontalM,
+    flexWrap: 'wrap',
   },
-  emptySlotText: {
-    color: tokens.colorNeutralForeground3,
-    fontSize: '0.6rem',
-    textAlign: 'center',
-    fontWeight: '500',
-  },
-  progressText: {
-    textAlign: 'center',
-    fontSize: tokens.fontSizeBase400,
+  groupTitle: {
+    fontSize: 'clamp(15px, calc(1 * var(--vw)), 24px)',
     fontWeight: tokens.fontWeightSemibold,
   },
-  cardGroupContainer: {
-    marginBottom: tokens.spacingVerticalS,
+  groupHint: {
+    color: tokens.colorNeutralForeground3,
+    fontSize: 'clamp(12px, calc(0.75 * var(--vw)), 18px)',
   },
-  cardGroupTitle: {
-  marginBottom: tokens.spacingVerticalXS,
-  display: 'block',
-  overflowWrap: 'anywhere',
-  whiteSpace: 'normal',
-  lineHeight: '1.25',
+  accent: {
+    width: '10px',
+    height: '10px',
+    borderRadius: '50%',
+    alignSelf: 'center',
+    flexShrink: 0,
   },
-  cardGroupDescription: {
-  marginBottom: tokens.spacingVerticalXS,
-  display: 'block',
-  color: tokens.colorNeutralForeground3,
-  overflowWrap: 'anywhere',
-  whiteSpace: 'normal',
-  lineHeight: '1.2',
-  fontSize: tokens.fontSizeBase200,
-  },
-  cardGroupGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(95px, 1fr))',
-    gap: tokens.spacingHorizontalS,
-    marginBottom: tokens.spacingVerticalS,
-    width: '100%',
-    justifyContent: 'start',
-  },
-  constraintsBar: {
+  tiles: {
     display: 'flex',
-    gap: tokens.spacingHorizontalL,
-    alignItems: 'center',
     flexWrap: 'wrap',
-    padding: `${tokens.spacingVerticalXS} 0`,
+    gap: 'clamp(8px, calc(0.9 * var(--vw)), 22px)',
   },
-  capBadge: {
-    fontWeight: 600,
-  },
-  groupCardWrapper: {
-    position: 'relative',
+  tile: {
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
-    gap: tokens.spacingVerticalXS,
-    padding: tokens.spacingVerticalXS,
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground1,
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    gap: '6px',
   },
-  groupControls: {
+  copies: {
     display: 'flex',
-    gap: tokens.spacingHorizontalXS,
+    gap: '4px',
+  },
+  copyPip: {
+    width: 'clamp(8px, calc(0.5 * var(--vw)), 14px)',
+    height: 'clamp(8px, calc(0.5 * var(--vw)), 14px)',
+    borderRadius: '50%',
+    border: '1px solid rgba(207, 232, 255, 0.6)',
+  },
+  copyPipUsed: {
+    backgroundColor: '#ffcc47',
+    border: '1px solid #ffcc47',
+    boxShadow: '0 0 6px rgba(255, 204, 71, 0.7)',
+  },
+  dock: {
+    backgroundColor: 'rgba(8, 15, 26, 0.85)',
+    backdropFilter: 'blur(8px)',
+    border: '1px solid rgba(127, 216, 255, 0.3)',
+    borderRadius: tokens.borderRadiusXLarge,
+    padding: 'clamp(10px, calc(1 * var(--vw)), 24px)',
+    display: 'grid',
+    gridTemplateColumns: '1fr auto',
+    alignItems: 'center',
+    gap: 'clamp(12px, calc(1.4 * var(--vw)), 32px)',
+    '@media (max-width: 900px)': {
+      gridTemplateColumns: '1fr',
+    },
+  },
+  dockSlots: {
+    display: 'flex',
+    gap: 'clamp(6px, calc(0.7 * var(--vw)), 16px)',
+    overflowX: 'auto',
+    paddingBottom: '4px',
+    paddingTop: '8px',
+  },
+  emptySlot: {
+    width: DECK_CARD_W,
+    aspectRatio: '5 / 7',
+    flexShrink: 0,
+    borderRadius: '9% / 6.5%',
+    border: '2px dashed rgba(127, 164, 200, 0.45)',
+    backgroundColor: 'rgba(11, 20, 34, 0.55)',
+    display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
+    color: 'rgba(127, 164, 200, 0.55)',
+    fontFamily: '"Orbitron", system-ui, sans-serif',
+    fontWeight: 700,
+    fontSize: 'clamp(14px, calc(1.2 * var(--vw)), 30px)',
   },
-  counterBadge: {
-    position: 'absolute',
-    top: '4px',
-    right: '4px',
-    pointerEvents: 'none',
+  dockSide: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalS,
+    minWidth: 'clamp(220px, calc(16 * var(--vw)), 380px)',
+  },
+  count: {
+    fontFamily: '"Orbitron", system-ui, sans-serif',
+    fontSize: 'clamp(22px, calc(1.8 * var(--vw)), 44px)',
+    fontWeight: 800,
+    lineHeight: 1,
+  },
+  dockButtons: {
+    display: 'flex',
+    gap: tokens.spacingHorizontalS,
+    flexWrap: 'wrap',
+  },
+  confirm: {
+    minHeight: 'clamp(40px, calc(2.6 * var(--vw)), 60px)',
+    fontSize: 'clamp(15px, calc(0.95 * var(--vw)), 22px)',
   },
 });
 
-const SideDeckSelection: React.FC<SideDeckSelectionProps> = ({
-  playerName,
-  sideCards,
-  onSelectionComplete
-}) => {
+type GroupKey = 'positive' | 'negative' | 'dual' | 'gold';
+
+const GROUPS: Array<{ key: GroupKey; title: string; hint: string; color: string }> = [
+  { key: 'positive', title: 'Plus', hint: 'Add to your total', color: '#5ab4ff' },
+  { key: 'negative', title: 'Minus', hint: 'Pull back from a bust', color: '#ff6262' },
+  { key: 'dual', title: 'Dual ±', hint: `Choose + or − when played · max ${MAX_DUAL_CARDS} in deck`, color: '#b98cff' },
+  { key: 'gold', title: 'Gold specials', hint: 'Flip, Double, Tiebreaker and ±1/2', color: '#ffcc47' },
+];
+
+interface CardGroup {
+  key: string;
+  sample: SideCard;
+  cards: SideCard[];
+  selected: SideCard[];
+}
+
+const groupKeyOf = (variant: SideCard['variant']): GroupKey =>
+  variant === 'positive' || variant === 'negative' || variant === 'dual' ? variant : 'gold';
+
+/** A balanced starter deck: a few minus cards for safety, plus cards to close gaps, duals and a gold card. */
+function quickPick(sideCards: SideCard[]): string[] {
+  const want: Array<[SideCard['variant'], number]> = [
+    ['negative', 3], ['negative', 4], ['negative', 5], ['positive', 2], ['positive', 3], ['positive', 4],
+    ['dual', 1], ['dual', 2], ['tiebreaker', 1], ['variable', 1],
+  ];
+  const picked: string[] = [];
+  for (const [variant, value] of want) {
+    const card = sideCards.find(c => c.variant === variant && Math.abs(c.value) === value && !picked.includes(c.id));
+    if (card) picked.push(card.id);
+  }
+  // Fill any gaps (e.g. a custom collection) with remaining non-dual cards
+  for (const c of sideCards) {
+    if (picked.length >= DECK_SIZE) break;
+    if (!picked.includes(c.id) && c.variant !== 'dual') picked.push(c.id);
+  }
+  return picked.slice(0, DECK_SIZE);
+}
+
+const SideDeckSelection: React.FC<SideDeckSelectionProps> = ({ playerName, sideCards, onSelectionComplete }) => {
   const styles = useStyles();
-  const [selectedCards, setSelectedCards] = useState<string[]>([]);
-  // Balance tweak: Dual (±) cards are strong because they compress decision space.
-  // Limiting to 2 aligns closer to traditional Pazaak community rules (often 2 copies per specific card)
-  // and curbs variance spikes from over-flexible decks.
-  const MAX_DUAL_CARDS = 2; // Reduced cap for balance
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  // Helper to count how many dual cards currently selected
-  const countSelectedByVariant = (variant: string) => {
-    return selectedCards.reduce((acc, id) => {
-      const card = sideCards.find(sc => sc.id === id);
-      return acc + (card && card.variant === variant ? 1 : 0);
-    }, 0);
-  };
-  const selectedDualCount = countSelectedByVariant('dual');
+  const byId = useMemo(() => new Map(sideCards.map(c => [c.id, c])), [sideCards]);
+  const selected = selectedIds.map(id => byId.get(id)!).filter(Boolean);
+  const dualCount = selected.filter(c => c.variant === 'dual').length;
+  const full = selected.length >= DECK_SIZE;
 
-
-  const handleConfirmSelection = () => {
-    if (selectedCards.length === 10) {
-      // Play shuffle sound effect when transitioning to game
-      soundEffects.playShuffle();
-      onSelectionComplete(selectedCards);
+  const groups = useMemo(() => {
+    const map = new Map<string, CardGroup>();
+    for (const c of sideCards) {
+      const key = `${c.variant}:${Math.abs(c.value)}`;
+      if (!map.has(key)) map.set(key, { key, sample: c, cards: [], selected: [] });
+      const g = map.get(key)!;
+      g.cards.push(c);
+      if (selectedIds.includes(c.id)) g.selected.push(c);
     }
+    const byGroup: Record<GroupKey, CardGroup[]> = { positive: [], negative: [], dual: [], gold: [] };
+    map.forEach(g => byGroup[groupKeyOf(g.sample.variant)].push(g));
+    return byGroup;
+  }, [sideCards, selectedIds]);
+
+  const blockedReason = (g: CardGroup): string | null => {
+    if (full) return 'Your deck is full: remove a card first';
+    if (g.selected.length >= g.cards.length) return 'No copies left';
+    if (g.sample.variant === 'dual' && dualCount >= MAX_DUAL_CARDS) return `Deck already has ${MAX_DUAL_CARDS} dual cards`;
+    return null;
   };
 
-  const getCardVariant = (sideCard: SideCard): 'positive' | 'negative' | 'dual' | 'flip_2_4' | 'flip_3_6' | 'double' | 'tiebreaker' | 'variable' => {
-    return sideCard.variant;
+  const add = (g: CardGroup) => {
+    if (blockedReason(g)) return;
+    const card = g.cards.find(c => !selectedIds.includes(c.id));
+    if (card) setSelectedIds(prev => [...prev, card.id]);
+  };
+  const removeAt = (index: number) => setSelectedIds(prev => prev.filter((_, i) => i !== index));
+
+  const confirm = () => {
+    if (selectedIds.length !== DECK_SIZE) return;
+    sfx.shuffle();
+    onSelectionComplete(selectedIds);
   };
 
-
-  // Pre-group duplicates: key by variant+value (and variant subtype)
-  interface CardGroup { key: string; sample: SideCard; cards: SideCard[]; selectedCount: number; remaining: number; }
-  const allGroups = useMemo(() => {
-    const map = new Map<string, { sample: SideCard; cards: SideCard[] }>();
-    sideCards.forEach(c => {
-      const key = `${c.variant}:${c.value}${c.variant.startsWith('flip') ? ':' + (c.flipTargets?.join('-') || '') : ''}`;
-      if (!map.has(key)) map.set(key, { sample: c, cards: [] });
-      map.get(key)!.cards.push(c);
+  // Deck sorted for display: grouped by type then value, but removal uses the original index
+  const deckOrder = selected
+    .map((card, index) => ({ card, index }))
+    .sort((a, b) => {
+      const order = ['positive', 'negative', 'dual', 'flip_2_4', 'flip_3_6', 'double', 'tiebreaker', 'variable'];
+      return order.indexOf(a.card.variant) - order.indexOf(b.card.variant) || Math.abs(a.card.value) - Math.abs(b.card.value);
     });
-    const groups: CardGroup[] = [];
-    map.forEach((v, k) => {
-      const selectedCount = v.cards.filter(c => selectedCards.includes(c.id)).length;
-      groups.push({ key: k, sample: v.sample, cards: v.cards, selectedCount, remaining: v.cards.length - selectedCount });
-    });
-    return groups;
-  }, [sideCards, selectedCards]);
-
-  const groupedCards = useMemo(() => ({
-    positive: allGroups.filter(g => g.sample.variant === 'positive'),
-    negative: allGroups.filter(g => g.sample.variant === 'negative'),
-    dual: allGroups.filter(g => g.sample.variant === 'dual'),
-    flip: allGroups.filter(g => ['flip_2_4', 'flip_3_6'].includes(g.sample.variant)),
-    special: allGroups.filter(g => ['double', 'tiebreaker', 'variable'].includes(g.sample.variant))
-  }), [allGroups]);
-
-  const dualCapReached = selectedDualCount >= MAX_DUAL_CARDS;
-
-  const addFromGroup = (group: CardGroup) => {
-    if (selectedCards.length >= 10) return;
-    if (group.sample.variant === 'dual' && selectedDualCount >= MAX_DUAL_CARDS) return;
-    const availableCard = group.cards.find(c => !selectedCards.includes(c.id));
-    if (availableCard) setSelectedCards(prev => [...prev, availableCard.id]);
-  };
-  const removeFromGroup = (group: CardGroup) => {
-    const selectedInGroup = group.cards.filter(c => selectedCards.includes(c.id));
-    if (selectedInGroup.length === 0) return;
-    // remove last selected of this group for intuitive undo
-    const removeId = selectedInGroup[selectedInGroup.length - 1].id;
-    setSelectedCards(prev => prev.filter(id => id !== removeId));
-  };
-
-  const renderCardGroup = (title: string, groups: CardGroup[], description: string) => {
-    if (groups.length === 0) return null;
-    const totalCards = groups.reduce((acc, g) => acc + g.cards.length, 0);
-    return (
-      <div className={styles.cardGroupContainer}>
-        <Text size={400} weight="semibold" className={styles.cardGroupTitle}>
-          {title} ({totalCards} cards)
-        </Text>
-        <Text size={200} className={styles.cardGroupDescription}>{description}</Text>
-        <div className={styles.cardGroupGrid}>
-          {groups.map(group => {
-            const g = group; // alias
-            const full = g.selectedCount === g.cards.length;
-            const addDisabled = full || selectedCards.length >= 10 || (g.sample.variant === 'dual' && selectedDualCount >= MAX_DUAL_CARDS);
-            const removeDisabled = g.selectedCount === 0;
-            return (
-              <div key={g.key} className={styles.groupCardWrapper}>
-                <div>
-                  <PazaakCardComponent
-                    value={g.sample.value}
-                    isMainDeck={false}
-                    variant={getCardVariant(g.sample)}
-                    size="small"
-                    disabled={addDisabled}
-                  />
-                  <Badge appearance={g.selectedCount>0? 'filled':'outline'} color={full? 'success':'brand'} className={styles.counterBadge} size="small">
-                    {g.selectedCount}/{g.cards.length}
-                  </Badge>
-                </div>
-                <div className={styles.groupControls}>
-                  <Button size="small" appearance="secondary" onClick={() => removeFromGroup(g)} disabled={removeDisabled}>-</Button>
-                  <Button size="small" appearance="primary" onClick={() => addFromGroup(g)} disabled={addDisabled}>+</Button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  };
 
   return (
-    <div className={styles.content}>
-      {/* Available Cards Section */}
-      <div className={styles.availableSection}>
-        <Card>
-          <CardHeader
-            header={
-              <div>
-                <Text size={500} weight="semibold">{playerName} - Select 10 Side Cards</Text>
-                <div className={styles.constraintsBar}>
-                  <Badge 
-                    appearance="filled" 
-                    color={selectedCards.length === 10 ? 'success' : 'brand'}
-                  >
-                    Selected: {selectedCards.length}/10
-                  </Badge>
-                  <Badge appearance="filled" color={dualCapReached ? 'danger' : 'brand'} className={styles.capBadge}>
-                    Dual (±) Cards: {selectedDualCount}/{MAX_DUAL_CARDS} {dualCapReached ? '(Cap Reached)' : ''}
-                  </Badge>
-                  <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
-                    Dual cards are flexible (+ or -). Cap limits deck volatility.
-                  </Text>
-                </div>
+    // Layout styles live on the inner div: FluentProvider copies its className onto portals (tooltips)
+    <FluentProvider theme={tableTheme} style={{ height: '100%', width: '100%', backgroundColor: 'transparent' }}>
+      <div className={styles.root}>
+      <TableSurface />
+      <div className={styles.layout}>
+        <header className={styles.header}>
+          <div>
+            <Title2 className={styles.title}>Build your side deck</Title2>
+            <Text className={styles.subtitle}>
+              {playerName}, pick {DECK_SIZE} cards. Click a card to add a copy; click a card in your deck to take it out.
+              When the match starts, 4 of your {DECK_SIZE} are dealt at random and last the whole match.
+            </Text>
+          </div>
+        </header>
+
+        <main className={styles.collection} aria-label="Card collection">
+          {GROUPS.map(group => (
+            <section key={group.key} className={styles.group} aria-label={group.title}>
+              <div className={styles.groupHeader}>
+                <span className={styles.accent} style={{ backgroundColor: group.color, boxShadow: `0 0 8px ${group.color}` }} />
+                <Text className={styles.groupTitle}>{group.title}</Text>
+                <Text className={styles.groupHint}>{group.hint}</Text>
               </div>
-            }
-          />
-          
-          <div className={styles.cardGrid}>
-            {renderCardGroup(
-              "Blue Plus Cards",
-              groupedCards.positive,
-              "Add points to your total (+1 to +6). Select duplicates via + button."
-            )}
-            {renderCardGroup(
-              "Red Minus Cards",
-              groupedCards.negative,
-              "Subtract points (-1 to -6). Select duplicates via + button."
-            )}
-            {renderCardGroup(
-              "Red/Blue Dual Cards",
-              groupedCards.dual,
-              `Choose + or - when played (±1 to ±6). Cap: ${selectedDualCount}/${MAX_DUAL_CARDS}.`
-            )}
-            {renderCardGroup(
-              "Yellow Flip Cards",
-              groupedCards.flip,
-              "Flip 2&4 or 3&6 values. Only one per card instance."
-            )}
-            {renderCardGroup(
-              "Yellow Special Cards",
-              groupedCards.special,
-              "Double last card, Tiebreaker wins ties, Variable ± values."
-            )}
-          </div>
-        </Card>
-      </div>
-
-      {/* Selected Cards Section */}
-      <div className={styles.selectedSection}>
-        <Card>
-          <CardHeader
-            header={
-              <Text size={400} weight="semibold">
-                Selected Side Deck ({selectedCards.length}/10)
-              </Text>
-            }
-          />
-          
-          <div className={styles.selectedGrid}>
-            {Array.from({ length: 10 }, (_, index) => {
-              const cardId = selectedCards[index];
-              const card = cardId ? sideCards.find(sc => sc.id === cardId) : null;
-              
-              return (
-                <div key={index}>
-                  {card ? (
-                    <PazaakCardComponent
-                      value={card.value}
-                      isMainDeck={false}
-                      variant={getCardVariant(card)}
-                      size="normal" // Increased from "small" to "normal"
-                    />
-                  ) : (
-                    <div className={styles.emptySlot}>
-                      <Text size={200} className={styles.emptySlotText}>
-                        Empty Slot
-                      </Text>
+              <div className={styles.tiles}>
+                {groups[group.key].map(g => {
+                  const reason = blockedReason(g);
+                  const label = describeCardForA11y(g.sample.variant, g.sample.value, false);
+                  return (
+                    <div key={g.key} className={styles.tile}>
+                      <Tooltip content={reason ? `${label}. ${reason}` : `${label}. Click to add.`} relationship="description" withArrow>
+                        <PazaakCardComponent
+                          value={g.sample.value}
+                          isMainDeck={false}
+                          variant={g.sample.variant}
+                          width={COLLECTION_CARD_W}
+                          onClick={() => add(g)}
+                          disabled={Boolean(reason)}
+                        />
+                      </Tooltip>
+                      <div className={styles.copies} aria-label={`${g.selected.length} of ${g.cards.length} copies in deck`}>
+                        {g.cards.map((c, i) => (
+                          <span key={c.id} className={`${styles.copyPip} ${i < g.selected.length ? styles.copyPipUsed : ''}`} />
+                        ))}
+                      </div>
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </Card>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </main>
 
-        {/* Confirm Selection */}
-        <div className={styles.confirmSection}>
-          <Text size={200} style={{ textAlign: 'center', color: tokens.colorNeutralForeground3 }}>
-            After you confirm, 4 random cards from your 10-card side deck are dealt to your hand. The other 6 are not used again in this match (current implementation). You will NOT start the game holding all 10.
-          </Text>
-          <Text className={styles.progressText}>
-            {selectedCards.length === 10 
-              ? "Ready to start the game!" 
-              : `Select ${10 - selectedCards.length} more card${10 - selectedCards.length !== 1 ? 's' : ''}`
-            }
-          </Text>
-          <Button
-            appearance="primary"
-            size="large"
-            onClick={handleConfirmSelection}
-            disabled={selectedCards.length !== 10}
-          >
-            {selectedCards.length === 10 ? "Confirm Selection" : `Confirm Selection (${selectedCards.length}/10)`}
-          </Button>
-        </div>
+        <footer className={styles.dock} aria-label="Your side deck">
+          <div className={styles.dockSlots}>
+            {deckOrder.map(({ card, index }) => (
+              <Tooltip key={card.id} content="Click to remove from deck" relationship="description" withArrow>
+                <PazaakCardComponent
+                  value={card.value}
+                  isMainDeck={false}
+                  variant={card.variant}
+                  width={DECK_CARD_W}
+                  onClick={() => removeAt(index)}
+                />
+              </Tooltip>
+            ))}
+            {Array.from({ length: DECK_SIZE - selected.length }, (_, i) => (
+              <div key={`empty-${i}`} className={styles.emptySlot} aria-hidden="true">{selected.length + i + 1}</div>
+            ))}
+          </div>
+          <div className={styles.dockSide}>
+            <Text className={styles.count}>{selected.length} / {DECK_SIZE}</Text>
+            <ProgressBar value={selected.length / DECK_SIZE} thickness="large" color={full ? 'success' : 'brand'} />
+            <div className={styles.dockButtons}>
+              <Button icon={<ArrowShuffle20Regular />} onClick={() => setSelectedIds(quickPick(sideCards))}>Quick pick</Button>
+              <Button icon={<Delete20Regular />} onClick={() => setSelectedIds([])} disabled={selected.length === 0}>Clear</Button>
+            </div>
+            <Button
+              appearance="primary"
+              size="large"
+              className={styles.confirm}
+              icon={<Checkmark20Filled />}
+              onClick={confirm}
+              disabled={!full}
+            >
+              {full ? 'Confirm deck & play' : `Pick ${DECK_SIZE - selected.length} more`}
+            </Button>
+          </div>
+        </footer>
       </div>
-    </div>
+      </div>
+    </FluentProvider>
   );
 };
 

@@ -3,17 +3,17 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { PeerConnectionProvider } from './contexts/PeerConnectionContext.tsx'
-import { FluentProvider, webLightTheme } from '@fluentui/react-components'
 import ErrorBoundary from './components/ErrorBoundary'
+import { AppThemeProvider } from './theme/ThemeProvider'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <FluentProvider theme={webLightTheme}>
+    <AppThemeProvider>
       <PeerConnectionProvider>
         <ErrorBoundary>
           <App />
         </ErrorBoundary>
       </PeerConnectionProvider>
-    </FluentProvider>
+    </AppThemeProvider>
   </StrictMode>,
 )

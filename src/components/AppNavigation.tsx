@@ -1,63 +1,81 @@
 import React from 'react';
 import {
   Nav,
-  NavItem,
   NavCategory,
   NavCategoryItem,
+  NavItem,
+  NavSectionHeader,
   NavSubItem,
+  NavSubItemGroup,
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
-import {
-  Games24Regular,
-  CardUi24Regular,
-  Group24Regular,
-} from '@fluentui/react-icons';
+import { CardUi24Regular, Games24Regular, Home24Regular } from '@fluentui/react-icons';
+import { isRoute, type Route } from '../navigation';
 
 interface AppNavigationProps {
-  currentGame: string;
-  onGameSelect: (game: 'menu' | 'pazaak' | 'pazaak-multiplayer' | 'pazaak-rules') => void;
+  route: Route;
+  onNavigate: (route: Route) => void;
 }
 
 const useStyles = makeStyles({
   nav: {
-    width: '250px',
+    width: '260px',
+    flexShrink: 0,
+    overflowY: 'auto',
     backgroundColor: tokens.colorNeutralBackground2,
     borderRight: `1px solid ${tokens.colorNeutralStroke1}`,
   },
 });
 
-const AppNavigation: React.FC<AppNavigationProps> = ({ 
-  onGameSelect,
-}) => {
+/** Persistent app sidebar. Item values are Route ids, so selection always mirrors the current screen. */
+const AppNavigation: React.FC<AppNavigationProps> = ({ route, onNavigate }) => {
   const styles = useStyles();
+  const category = route.startsWith('pazaak') ? 'pazaak' : route.startsWith('sabacc') ? 'sabacc' : route.startsWith('dejarik') ? 'dejarik' : '';
 
   return (
-    <Nav className={styles.nav} openCategories={['pazaak', 'sabacc']}>
-      {/* Pazaak Section */}
+    <Nav
+      className={styles.nav}
+      aria-label="Games"
+      selectedValue={route}
+      selectedCategoryValue={category}
+      defaultOpenCategories={['pazaak', 'sabacc', 'dejarik']}
+      onNavItemSelect={(_, data) => {
+        const value = String(data.value);
+        if (isRoute(value)) onNavigate(value);
+      }}
+    >
+      <NavItem icon={<Home24Regular />} value="home">Home</NavItem>
+
+      <NavSectionHeader>Games</NavSectionHeader>
+
       <NavCategory value="pazaak">
         <NavCategoryItem icon={<CardUi24Regular />}>Pazaak</NavCategoryItem>
-        <NavSubItem value="pazaak-vs-ai" onClick={() => onGameSelect('pazaak')}>
-          Vs AI
-        </NavSubItem>
-        <NavSubItem value="pazaak-pvp" onClick={() => onGameSelect('pazaak-multiplayer')}>
-          PvP
-        </NavSubItem>
-  <NavSubItem value="pazaak-rules" onClick={() => onGameSelect('pazaak-rules')}>
-          Rules
-        </NavSubItem>
+        <NavSubItemGroup>
+          <NavSubItem value="pazaak">Play vs AI</NavSubItem>
+          <NavSubItem value="pazaak-multiplayer">Multiplayer</NavSubItem>
+          <NavSubItem value="pazaak-rules">Rules</NavSubItem>
+        </NavSubItemGroup>
       </NavCategory>
 
-      {/* Sabacc Coming Soon Section */}
       <NavCategory value="sabacc">
-        <NavCategoryItem icon={<Games24Regular />}>Sabacc (Coming Soon)</NavCategoryItem>
-        <NavItem icon={<Group24Regular />} value="sabacc-placeholder" disabled>
-          Variants In Development
-        </NavItem>
+        <NavCategoryItem icon={<Games24Regular />}>Corellian Spike Sabacc</NavCategoryItem>
+        <NavSubItemGroup>
+          <NavSubItem value="sabacc">Play vs AI</NavSubItem>
+          <NavSubItem value="sabacc-rules">Rules</NavSubItem>
+        </NavSubItemGroup>
       </NavCategory>
 
-      {/* Info (Optional) - removed per cleanup; keep a minimal About link only if needed later */}
-      {/* Removed Help & Info and About to declutter as requested */}
+      <NavCategory value="dejarik">
+        <NavCategoryItem icon={<Games24Regular />}>Dejarik</NavCategoryItem>
+        <NavSubItemGroup>
+          <NavSubItem value="dejarik">Play</NavSubItem>
+          <NavSubItem value="dejarik-rules">Rules</NavSubItem>
+        </NavSubItemGroup>
+      </NavCategory>
+      <NavItem icon={<Games24Regular />} value="kessel" disabled>
+        Kessel Sabacc (coming soon)
+      </NavItem>
     </Nav>
   );
 };
