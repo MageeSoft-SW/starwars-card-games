@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { ADJACENT, RAY_WRAP, SPACES, TEAM, spaceAt, type PieceType } from '../games/dejarik/board';
 import { applyPlayToBoard, attackTargets, encode, finishTurn, generatePlays, moveTargets, type Board } from '../games/dejarik/core';
-import { applyAction, createInitialState, pieceOptions, type DejarikPiece, type DejarikState } from '../games/dejarik/engine';
+import { applyAction, createInitialState, pieceOptions, pieceReach, type DejarikPiece, type DejarikState } from '../games/dejarik/engine';
 import { choosePlay } from '../games/dejarik/aiLogic';
 import { DejarikGame } from '../games/dejarik/gameLogic';
 
@@ -248,5 +248,28 @@ describe('Dejarik online', () => {
     expect(guestMayAct(red, { type: 'MOVE', pieceId: 'blue-scout', to: O(2) })).toBeNull(); // not Red's piece
     const ok = { type: 'MOVE' as const, pieceId: 'red-scout', to: O(7) };
     expect(guestMayAct(red, ok)).toEqual(ok);
+  });
+});
+
+describe('hover reach preview', () => {
+  test('shows an enemy piece’s moves and attacks even when it is not their turn', () => {
+    const s = withPieces([
+      { id: 'b', side: 'blue', type: 'brute', space: O(0) },
+      { id: 'r', side: 'red', type: 'brute', space: O(1) },
+    ]);
+    expect(s.toMove).toBe('blue');
+    expect(pieceOptions(s, 'r')).toEqual({ moves: [], attacks: [] });
+    const board = new Int8Array(SPACES) as Board;
+    board[O(0)] = encode(0, BRUTE, true);
+    board[O(1)] = encode(1, BRUTE, true);
+    const reach = pieceReach(s, 'r');
+    expect(sorted(reach.moves)).toEqual(sorted(moveTargets(board, O(1))));
+    expect(reach.attacks).toEqual([O(0)]);
+  });
+
+  test('leaves out a Scout’s step out and back to its own space', () => {
+    const s = withPieces([{ id: 's', side: 'blue', type: 'scout', space: O(0) }]);
+    expect(pieceOptions(s, 's').moves).toContain(O(0));
+    expect(pieceReach(s, 's').moves).not.toContain(O(0));
   });
 });

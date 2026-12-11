@@ -114,6 +114,7 @@
 .dj-piece--mine:hover .dj-holo { opacity: 1; }
 .dj-holo { opacity: 0.9; animation: dj-flicker 4s infinite; }
 .dj-piece--selected .dj-holo { opacity: 1; }
+.dj-piece--hover .dj-holo { opacity: 1; }
 
 .dj-pulse { animation: dj-pulse 1.4s ease-in-out infinite; }
 .dj-spin { transform-box: fill-box; transform-origin: center; animation: dj-spin 6s linear infinite; }

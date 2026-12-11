@@ -90,6 +90,20 @@ export function pieceOptions(state: DejarikState, pieceId: string): { moves: num
   };
 }
 
+/**
+ * Where any piece (either side, whoever is to move) could move or attack from where it stands.
+ * Used for the hover preview. Leaves out a Scout's "out and back" to its own space.
+ */
+export function pieceReach(state: DejarikState, pieceId: string): { moves: number[]; attacks: number[] } {
+  const piece = state.pieces.find(p => p.id === pieceId);
+  if (!piece) return { moves: [], attacks: [] };
+  const board = toBoard(state.pieces);
+  return {
+    moves: moveTargets(board, piece.space).filter(s => s !== piece.space),
+    attacks: attackTargets(board, piece.space),
+  };
+}
+
 /** Every space the given side could attack next turn (for the danger overlay). */
 export function threatenedSpaces(state: DejarikState, side: Side): Set<number> {
   const out = new Set<number>();

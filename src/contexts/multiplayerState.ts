@@ -13,10 +13,4 @@ export const multiplayerInitialState: MultiplayerState = {
   playerSideDecks: new Map(),
   playerStageStatus: new Map(),
   lastSyncTimestamp: 0,
-  connectionHealth: {
-    totalConnections: 0,
-    activeConnections: 0,
-    connectionStates: {},
-    queuedMessages: {}
-  }
 };

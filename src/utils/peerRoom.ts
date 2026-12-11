@@ -89,6 +89,16 @@ export class HostRoom<In, Out> {
   /** Stop letting new players in (e.g. once the game has started). */
   setAccepting(accepting: boolean) { this.accepting = accepting; }
 
+  /** Refuse a guest that already joined (e.g. their name clashes) and drop them quietly. */
+  kick(peerId: string, reason: string) {
+    const entry = this.conns.get(peerId);
+    if (!entry) return;
+    this.conns.delete(peerId);
+    if (entry.conn.open) entry.conn.send({ kind: 'refused', reason } satisfies Envelope<Out>);
+    setTimeout(() => entry.conn.close(), 500);
+    if (entry.name !== null) this.announce();
+  }
+
   send(peerId: string, body: Out) { this.raw(peerId, { kind: 'msg', body }); }
   broadcast(body: Out) { for (const m of this.members()) this.send(m.peerId, body); }
 
