@@ -16,7 +16,7 @@ import { useScreenActive } from '../../screenActive';
 import { sfx } from '../../audio/sfx';
 import { useNewEntries } from '../../audio/useNewEntries';
 import { TEAM, TYPES, TYPE_INFO, creatureName, other, type PieceType, type Side } from './board';
-import { pieceOptions, reasonText, threatenedSpaces, type DejarikAction, type DejarikLogItem, type DejarikPiece, type DejarikState } from './engine';
+import { pieceOptions, pieceReach, reasonText, threatenedSpaces, type DejarikAction, type DejarikLogItem, type DejarikPiece, type DejarikState } from './engine';
 import { DejarikBoard } from './DejarikBoard';
 import { CreatureIcon, TEAM_COLOR } from './DejarikArt';
 import { LAST_PIECE_TURNS } from './core';
@@ -64,6 +64,7 @@ export const DejarikMatch: React.FC<DejarikMatchProps> = ({ view, mySides, dispa
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showDanger, setShowDanger] = useState(true);
   const [chartPick, setChartPick] = useState<PieceType>('brute');
+  const [hoverSpace, setHoverSpace] = useState<number | null>(null);
   const shared = mySides.length > 1;
   const mySide = shared ? null : mySides[0];
 
@@ -89,6 +90,14 @@ export const DejarikMatch: React.FC<DejarikMatchProps> = ({ view, mySides, dispa
   // A chain or a Scout's second action locks selection to that piece
   const activeId = view.pending?.pieceId ?? selectedId;
   const opts = useMemo(() => (activeId && myTurn ? pieceOptions(view, activeId) : { moves: [], attacks: [] }), [view, activeId, myTurn]);
+  // A Scout may step off its space and back again; that is its own button, so clicking the
+  // selected piece only ever deselects it instead of spending the turn
+  const activeSpace = view.pieces.find(p => p.id === activeId)?.space;
+  const boardMoves = useMemo(() => opts.moves.filter(s => s !== activeSpace), [opts.moves, activeSpace]);
+  const canStepBack = activeSpace !== undefined && opts.moves.includes(activeSpace);
+  // Hovering any creature (yours or the opponent's) previews where it could move and attack
+  const hoverPiece = hoverSpace === null ? undefined : view.pieces.find(p => p.space === hoverSpace && p.id !== activeId);
+  const preview = useMemo(() => (hoverPiece && !view.over ? pieceReach(view, hoverPiece.id) : null), [view, hoverPiece]);
   const danger = useMemo(() => (showDanger && myTurn ? threatenedSpaces(view, other(view.toMove)) : null), [view, showDanger, myTurn]);
 
   const dispatch = useCallback((action: DejarikAction) => {
@@ -101,7 +110,7 @@ export const DejarikMatch: React.FC<DejarikMatchProps> = ({ view, mySides, dispa
   const onSpace = (space: number) => {
     if (!myTurn) return;
     if (activeId && opts.attacks.includes(space)) { dispatch({ type: 'ATTACK', pieceId: activeId, to: space }); return; }
-    if (activeId && opts.moves.includes(space)) { dispatch({ type: 'MOVE', pieceId: activeId, to: space }); return; }
+    if (activeId && boardMoves.includes(space)) { dispatch({ type: 'MOVE', pieceId: activeId, to: space }); return; }
     const p = view.pieces.find(x => x.space === space);
     if (p && selectable(p)) { sfx.click(); setSelectedId(prev => (prev === p.id ? null : p.id)); return; }
     if (!view.pending) setSelectedId(null);
@@ -140,7 +149,7 @@ export const DejarikMatch: React.FC<DejarikMatchProps> = ({ view, mySides, dispa
             ? 'Your Scout may move now, or end your turn'
             : selectedPiece
               ? `${creatureName(selectedPiece.side, selectedPiece.type)} (${TYPE_INFO[selectedPiece.type].name}): green to move, red to attack`
-              : 'Select one of your creatures';
+              : 'Select one of your creatures. Hover any creature to see its reach';
 
   const playerRow = (side: Side) => {
     const slot = view.players[side];
@@ -185,7 +194,7 @@ export const DejarikMatch: React.FC<DejarikMatchProps> = ({ view, mySides, dispa
         <div className="dj-shell">
           <div className="dj-layout">
             <div className="dj-board-wrap">
-              <DejarikBoard state={view} flipped={flipped} selectedId={activeId} moves={opts.moves} attacks={opts.attacks} danger={danger} selectable={selectable} onSpace={onSpace} />
+              <DejarikBoard state={view} flipped={flipped} selectedId={activeId} moves={boardMoves} attacks={opts.attacks} preview={preview} hoveredId={hoverPiece?.id ?? null} danger={danger} selectable={selectable} onSpace={onSpace} onHover={setHoverSpace} />
             </div>
 
             <aside className="dj-side">
@@ -206,6 +215,11 @@ export const DejarikMatch: React.FC<DejarikMatchProps> = ({ view, mySides, dispa
                   {prompt
                     ? <Text>{shared && myTurn ? `${toMove.name}: ` : ''}{prompt}</Text>
                     : <Text><ThinkingIcon /> {toMove.name} is deciding…</Text>}
+                  {canStepBack && myTurn && activeId && (
+                    <Tooltip content="Scouts may move off their space and straight back again. This uses your move." relationship="description">
+                      <Button onClick={() => dispatch({ type: 'MOVE', pieceId: activeId, to: activeSpace! })}>Step out and back</Button>
+                    </Tooltip>
+                  )}
                   {view.pending && myTurn && <Button appearance="primary" onClick={() => dispatch({ type: 'END_TURN' })}>End turn (E)</Button>}
                 </div>
                 {status}

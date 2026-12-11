@@ -12,6 +12,11 @@ export interface DejarikBoardProps {
   moves: number[];
   attacks: number[];
   danger: Set<number> | null;
+  /** Reach of the hovered creature (either side), drawn as dashed outlines */
+  preview?: { moves: number[]; attacks: number[] } | null;
+  hoveredId?: string | null;
+  /** The space under the pointer, or null when it leaves the board */
+  onHover?: (space: number | null) => void;
   /** Pieces the viewer may select */
   selectable: (piece: DejarikPiece) => boolean;
   onSpace: (space: number) => void;
@@ -21,7 +26,7 @@ export interface DejarikBoardProps {
 
 const SPACE_IDS = Array.from({ length: SPACES }, (_, s) => s);
 
-export const DejarikBoard: React.FC<DejarikBoardProps> = ({ state, selectedId, moves, attacks, danger, selectable, onSpace, flipped = false }) => {
+export const DejarikBoard: React.FC<DejarikBoardProps> = ({ state, selectedId, moves, attacks, danger, preview, hoveredId, selectable, onSpace, onHover, flipped = false }) => {
   const uid = useId().replace(/:/g, '');
   const occupant = new Map(state.pieces.map(p => [p.space, p]));
   const startSide = (s: number): Side | null => {
@@ -45,7 +50,7 @@ export const DejarikBoard: React.FC<DejarikBoardProps> = ({ state, selectedId, m
   };
 
   return (
-    <svg className="dj-board" viewBox="-104 -104 208 208" role="group" aria-label="Dejarik board">
+    <svg className="dj-board" viewBox="-104 -104 208 208" role="group" aria-label="Dejarik board" onPointerLeave={() => onHover?.(null)}>
       <defs>
         <radialGradient id={`${uid}-glass`} cx="0" cy="0" r="100" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor="#0d2238" />
@@ -69,7 +74,7 @@ export const DejarikBoard: React.FC<DejarikBoardProps> = ({ state, selectedId, m
 
       {/* Table rim */}
       <circle r="102" fill="#02060b" stroke="rgba(127, 216, 255, 0.25)" strokeWidth="1" />
-      <circle r={RADII.outer + 2} fill={`url(#${uid}-glass)`} stroke="rgba(127, 216, 255, 0.5)" strokeWidth="0.8" />
+      <circle r={RADII.outer + 2} onPointerEnter={() => onHover?.(null)} fill={`url(#${uid}-glass)`} stroke="rgba(127, 216, 255, 0.5)" strokeWidth="0.8" />
 
       <g transform={flipped ? 'rotate(180)' : undefined}>
       {/* Tiles */}
@@ -93,11 +98,14 @@ export const DejarikBoard: React.FC<DejarikBoardProps> = ({ state, selectedId, m
               tabIndex={canAct ? 0 : undefined}
               aria-label={describe(s)}
               onClick={() => onSpace(s)}
+              onPointerEnter={() => onHover?.(s)}
               onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSpace(s); } }}
             />
             {start && <path d={sectorPath(s)} fill="none" stroke={TEAM_COLOR[start]} strokeOpacity="0.35" strokeWidth="0.9" pointerEvents="none" />}
             {danger?.has(s) && <path d={sectorPath(s)} fill={`url(#${uid}-danger)`} pointerEvents="none" />}
             {isLast && <path d={sectorPath(s)} fill="rgba(255, 204, 71, 0.10)" stroke="#ffcc47" strokeOpacity="0.7" strokeWidth="0.8" pointerEvents="none" />}
+            {preview?.moves.includes(s) && !isMove && <path d={sectorPath(s)} fill="rgba(79, 227, 154, 0.07)" stroke="#4fe39a" strokeOpacity="0.8" strokeWidth="0.7" strokeDasharray="2 1.5" pointerEvents="none" />}
+            {preview?.attacks.includes(s) && !isAttack && <path d={sectorPath(s)} fill="rgba(255, 90, 80, 0.1)" stroke="#ff6a5c" strokeOpacity="0.85" strokeWidth="0.8" strokeDasharray="2 1.5" pointerEvents="none" />}
             {isMove && <path d={sectorPath(s)} fill="rgba(79, 227, 154, 0.16)" stroke="#4fe39a" strokeWidth="0.9" pointerEvents="none" className="dj-pulse" />}
             {isAttack && <path d={sectorPath(s)} fill="rgba(255, 90, 80, 0.22)" stroke="#ff6a5c" strokeWidth="1.1" pointerEvents="none" className="dj-pulse" />}
           </g>
@@ -121,9 +129,10 @@ export const DejarikBoard: React.FC<DejarikBoardProps> = ({ state, selectedId, m
         return (
           <g
             key={p.id}
-            className={`dj-piece${selected ? ' dj-piece--selected' : ''}${selectable(p) ? ' dj-piece--mine' : ''}`}
+            className={`dj-piece${selected ? ' dj-piece--selected' : ''}${p.id === hoveredId ? ' dj-piece--hover' : ''}${selectable(p) ? ' dj-piece--mine' : ''}`}
             style={{ transform: `translate(${x}px, ${y}px) scale(${scale})`, color }}
             onClick={() => onSpace(p.space)}
+            onPointerEnter={() => onHover?.(p.space)}
             aria-hidden="true"
           >
             <ellipse cx="0" cy="9" rx="12" ry="4.6" fill={color} fillOpacity="0.28" stroke={color} strokeWidth="1" />

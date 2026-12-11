@@ -1,449 +1,226 @@
-import React, { useState, useEffect } from 'react';
-import {
-  Card,
-  CardHeader,
-  Text,
-  Button,
-  Input,
-  Field,
-  Spinner,
-  Badge,
-  makeStyles,
-  tokens,
-  Tab,
-  TabList,
-  type SelectTabData,
-  type SelectTabEvent,
-} from '@fluentui/react-components';
-import {
-  Add24Regular,
-  Link24Regular,
-  People24Regular,
-  Copy24Regular,
-} from '@fluentui/react-icons';
+// Online Pazaak lobby. Same flow and look as the Sabacc and Dejarik online screens:
+// your name, host a table (6-character room code) or join one, then the lobby, then side decks.
+
+import React, { useMemo, useState } from 'react';
+import { Badge, Button, Input, Spinner, Text, Tooltip, makeStyles, tokens } from '@fluentui/react-components';
+import { ArrowRight24Regular, Book20Regular, Copy20Regular, Dismiss20Regular, People20Regular } from '@fluentui/react-icons';
 import { useMultiplayer } from '../contexts/MultiplayerContext';
 import SideDeckSelection from '../games/pazaak/SideDeckSelection';
 import { PazaakGame } from '../games/pazaak/gameLogic';
+import { normaliseCode } from '../utils/peerRoom';
+import { SetupScreen, SetupSection } from './setup/SetupScreen';
 import { CheckIcon, WaitingIcon } from './icons/GameIcons';
 
-interface MultiplayerSetupProps {
-  onGameStart: () => void;
-}
+const NAME_KEY = 'swcg.playerName';
+const readName = () => { try { return localStorage.getItem(NAME_KEY) ?? ''; } catch { return ''; } };
+const saveName = (n: string) => { try { localStorage.setItem(NAME_KEY, n); } catch { /* ignore */ } };
 
 const useStyles = makeStyles({
-  container: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalL,
-    maxWidth: '600px',
-    margin: '0 auto',
-    padding: tokens.spacingVerticalXL,
+  cta: { minHeight: 'clamp(44px, calc(3 * var(--vw)), 80px)', paddingInline: 'clamp(20px, calc(1.8 * var(--vw)), 48px)', fontSize: tokens.fontSizeBase500 },
+  row: { display: 'flex', gap: tokens.spacingHorizontalM, flexWrap: 'wrap', alignItems: 'center' },
+  input: { minWidth: 'min(320px, 100%)', fontSize: tokens.fontSizeBase500 },
+  code: {
+    fontFamily: '"Orbitron", "Share Tech Mono", monospace',
+    fontSize: 'clamp(32px, calc(3 * var(--vw)), 84px)',
+    letterSpacing: '0.18em',
+    color: '#7fd8ff',
+    textShadow: '0 0 24px rgba(127, 216, 255, 0.45)',
   },
-  containerFullWidth: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalL,
-    width: '100%',
-    maxWidth: 'none',
-    margin: '0',
-    padding: tokens.spacingVerticalM,
+  seats: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, maxWidth: '560px' },
+  seat: {
+    display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, padding: '8px 14px',
+    borderRadius: tokens.borderRadiusLarge, border: '1px solid rgba(127, 216, 255, 0.2)', backgroundColor: 'rgba(12, 22, 36, 0.62)',
   },
-  sessionIndicator: {
-    position: 'fixed',
-    top: tokens.spacingVerticalL,
-    right: tokens.spacingVerticalL,
-    zIndex: 1000,
-    padding: tokens.spacingVerticalS,
-    backgroundColor: tokens.colorBrandBackground,
-    borderRadius: tokens.borderRadiusLarge,
-    border: `2px solid ${tokens.colorBrandStroke1}`,
-    boxShadow: tokens.shadow16,
-  },
-  sessionInfo: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalXS,
-    alignItems: 'center',
-  },
-  tabPanel: {
-    padding: tokens.spacingVerticalL,
-  },
-  form: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalM,
-  },
-  roomInfo: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalS,
-    padding: tokens.spacingVerticalM,
-    backgroundColor: tokens.colorNeutralBackground2,
-    borderRadius: tokens.borderRadiusLarge,
-  },
-  roomIdDisplay: {
+  // Side deck phase: a slim status strip above the deck builder, which takes the rest of the height
+  deckPhase: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, backgroundColor: '#05090f' },
+  strip: {
+    flexShrink: 0,
     display: 'flex',
     alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
-    fontFamily: 'monospace',
-    fontSize: tokens.fontSizeBase300,
-    fontWeight: tokens.fontWeightBold,
+    flexWrap: 'wrap',
+    gap: 'clamp(8px, calc(1 * var(--vw)), 24px)',
+    padding: 'clamp(6px, calc(0.5 * var(--vw)), 12px) clamp(12px, calc(1.4 * var(--vw)), 32px)',
+    borderBottom: '1px solid rgba(127, 216, 255, 0.18)',
+    color: tokens.colorNeutralForeground1,
   },
-  playersList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalS,
-  },
-  playerItem: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
-    padding: tokens.spacingVerticalS,
-    backgroundColor: tokens.colorNeutralBackground1,
-    borderRadius: tokens.borderRadiusMedium,
-  },
-  connectionStatus: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
-    marginTop: tokens.spacingVerticalS,
-  },
-  loadingContainer: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: tokens.spacingHorizontalS,
-    padding: tokens.spacingVerticalL,
-  },
-  progressList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalS,
-  },
-  progressItem: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
-  },
+  stripRoom: { display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#7fd8ff', fontFamily: '"Orbitron", "Share Tech Mono", monospace', letterSpacing: '0.12em' },
+  stripPlayer: { display: 'inline-flex', alignItems: 'center', gap: '6px' },
+  stripSpacer: { flex: 1 },
+  builder: { flex: 1, minHeight: 0 },
+  error: { color: tokens.colorPaletteRedForeground1 },
 });
 
-const MultiplayerSetup: React.FC<MultiplayerSetupProps> = ({ onGameStart }) => {
+interface MultiplayerSetupProps {
+  onExit: () => void;
+  onOpenRules: () => void;
+}
+
+const MultiplayerSetup: React.FC<MultiplayerSetupProps> = ({ onExit, onOpenRules }) => {
   const styles = useStyles();
-  const [selectedTab, setSelectedTab] = useState<'create' | 'join'>('create');
-  const [playerName, setPlayerName] = useState('');
-  const [roomId, setRoomId] = useState('');
-  const [isConnecting, setIsConnecting] = useState(false);
-  
-  const {
-    state,
-    createRoom,
-    joinRoom,
-    leaveRoom,
-    setPlayerReady,
-    startGame,
-    isPlayerReady,
-    areAllPlayersReady,
-    selectSideDeck
-  } = useMultiplayer();
+  const [name, setName] = useState(readName);
+  const [joinCode, setJoinCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { state, createRoom, joinRoom, leaveRoom, setPlayerReady, startGame, isPlayerReady, areAllPlayersReady, selectSideDeck } = useMultiplayer();
 
-  // Monitor game phase transitions and call onGameStart when appropriate
-  useEffect(() => {
-    console.log('Game phase changed to:', state.gamePhase);
-    console.log('Current state:', {
-      gamePhase: state.gamePhase,
-      connectedPlayers: state.connectedPlayers,
-      playerSideDecks: Array.from(state.playerSideDecks.entries()),
-      playerStageStatus: Array.from(state.playerStageStatus.entries())
-    });
-    
-    if (state.gamePhase === 'playing') {
-      console.log('Transitioning to game layout!');
-      onGameStart();
-    }
-  }, [state.gamePhase, state.connectedPlayers, state.playerSideDecks, state.playerStageStatus, onGameStart]);
+  // One random side-deck pool per side-deck phase
+  const inDeckPhase = state.gamePhase === 'side-deck';
+  const sideCards = useMemo(() => PazaakGame.generateSideDeckForUI(), [inDeckPhase]);
 
-  const handleTabSelect = (_: SelectTabEvent, data: SelectTabData) => {
-    setSelectedTab(data.value as 'create' | 'join');
+  const host = async () => {
+    const n = name.trim() || 'Host';
+    saveName(n);
+    setBusy(true);
+    setError(null);
+    try { await createRoom(n); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
 
-  const handleCreateRoom = async () => {
-    if (!playerName.trim()) return;
-    
-    setIsConnecting(true);
-    try {
-      await createRoom(playerName.trim());
-    } catch (error) {
-      console.error('Failed to create room:', error);
-    } finally {
-      setIsConnecting(false);
-    }
+  const join = async () => {
+    const n = name.trim() || 'Guest';
+    const c = normaliseCode(joinCode);
+    if (c.length !== 6) { setError('Room codes are 6 characters.'); return; }
+    saveName(n);
+    setBusy(true);
+    setError(null);
+    try { await joinRoom(c, n); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
 
-  const handleJoinRoom = async () => {
-    if (!playerName.trim() || !roomId.trim()) return;
-    
-    setIsConnecting(true);
-    try {
-      await joinRoom(roomId.trim(), playerName.trim());
-    } catch (error) {
-      console.error('Failed to join room:', error);
-    } finally {
-      setIsConnecting(false);
-    }
-  };
+  const exit = () => { leaveRoom(); onExit(); };
+  const code = state.roomId ?? '';
 
-  const handleCopyRoomId = () => {
-    if (state.roomId) {
-      navigator.clipboard.writeText(state.roomId);
-    }
-  };
-
-  const handleToggleReady = () => {
-    // Use playerName as the consistent identifier
-    const currentReady = isPlayerReady(state.playerName);
-    console.log('Toggle ready for:', state.playerName, 'current:', currentReady, 'new:', !currentReady);
-    setPlayerReady(!currentReady);
-  };
-
-  const handleStartGame = () => {
-    startGame();
-    // Don't call onGameStart() yet - wait until side deck selection is complete
-  };
-
-  const handleSelectSideDeck = (selectedCardIds: string[]) => {
-    selectSideDeck(selectedCardIds);
-    // Once side deck is selected, the game should transition to playing
-    // We'll monitor the multiplayer state to call onGameStart when appropriate
-  };
-
-  // If game phase is side-deck selection
+  // ---------------- side deck selection ----------------
   if (state.gamePhase === 'side-deck') {
+    const mineChosen = state.playerSideDecks.has(state.playerName);
     return (
-      <>
-        {/* Session Indicator */}
-        <div className={styles.sessionIndicator}>
-          <div className={styles.sessionInfo}>
-            <Badge appearance="filled" color="success">
-              {state.isHost ? 'Hosting' : 'Client'}
-            </Badge>
-            <Text size={200}>Room: {state.roomId}</Text>
-            <Text size={200}>
-              {state.connectedPlayers.length} player{state.connectedPlayers.length !== 1 ? 's' : ''}
-            </Text>
-          </div>
+      <div className={styles.deckPhase}>
+        <div className={styles.strip}>
+          <span className={styles.stripRoom}><People20Regular /> Room {code}</span>
+          {state.connectedPlayers.map(p => {
+            const ready = state.playerSideDecks.has(p);
+            return (
+              <span key={p} className={styles.stripPlayer}>
+                <Text weight="semibold">{p}{p === state.playerName ? ' (you)' : ''}</Text>
+                <Badge appearance={ready ? 'filled' : 'outline'} color={ready ? 'success' : 'warning'} icon={ready ? <CheckIcon /> : <WaitingIcon />}>
+                  {ready ? 'Side deck ready' : 'Choosing'}
+                </Badge>
+              </span>
+            );
+          })}
+          <span className={styles.stripSpacer} />
+          <Button size="small" appearance="subtle" icon={<Dismiss20Regular />} onClick={leaveRoom}>Leave</Button>
         </div>
-        
-        {/* Stage Progress Indicators */}
-        <div className={styles.container}>
-          <Card>
-            <CardHeader
-              header={
-                <Text size={400} weight="semibold">
-                  Side Deck Selection Progress
-                </Text>
-              }
-            />
-            <div className={styles.progressList}>
-              {state.connectedPlayers.map(player => {
-                const hasSideDeck = state.playerSideDecks.has(player);
-                return (
-                  <div key={player} className={styles.progressItem}>
-                    <Text size={300}>{player}</Text>
-                    <Badge 
-                      appearance={hasSideDeck ? "filled" : "outline"} 
-                      color={hasSideDeck ? "success" : "warning"}
-                    >
-                      {hasSideDeck ? <><CheckIcon /> Side deck ready</> : <><WaitingIcon /> Choosing side deck</>}
-                    </Badge>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-        </div>
-        
-        <div className={styles.containerFullWidth}>
-          <SideDeckSelection
-            playerName={state.playerName}
-            sideCards={PazaakGame.generateSideDeckForUI()}
-            onSelectionComplete={handleSelectSideDeck}
-          />
-        </div>
-      </>
-    );
-  }
-
-  // If already connected, show room lobby
-  if (state.isConnected) {
-    return (
-      <>
-        {/* Session Indicator */}
-        <div className={styles.sessionIndicator}>
-          <div className={styles.sessionInfo}>
-            <Badge appearance="filled" color="success">
-              {state.isHost ? 'Hosting' : 'Client'}
-            </Badge>
-            <Text size={200}>Room: {state.roomId}</Text>
-            <Text size={200}>
-              {state.connectedPlayers.length} player{state.connectedPlayers.length !== 1 ? 's' : ''}
-            </Text>
-          </div>
-        </div>
-        
-        <div className={styles.container}>
-          <Card>
-          <CardHeader
-            header={
-              <div>
-                <Text size={500} weight="semibold">
-                  {state.isHost ? 'Hosting Room' : 'Joined Room'}
-                </Text>
-                <div className={styles.connectionStatus}>
-                  <Badge appearance="filled" color="success">
-                    Connected
-                  </Badge>
-                  <Text size={300}>
-                    {state.connectedPlayers.length} player{state.connectedPlayers.length !== 1 ? 's' : ''}
-                  </Text>
-                </div>
-              </div>
-            }
-          />
-          
-          <div className={styles.tabPanel}>
-            <div className={styles.roomInfo}>
-              <div className={styles.roomIdDisplay}>
-                <Text weight="semibold">Room ID:</Text>
-                <Text>{state.roomId}</Text>
-                <Button
-                  appearance="subtle"
-                  icon={<Copy24Regular />}
-                  onClick={handleCopyRoomId}
-                  size="small"
-                />
-              </div>
-              
-              <div className={styles.playersList}>
-                <Text weight="semibold">Players:</Text>
-                {state.connectedPlayers.map(player => (
-                  <div key={player} className={styles.playerItem}>
-                    <People24Regular />
-                    <Text>{player}</Text>
-                    {isPlayerReady(player) && (
-                      <Badge appearance="filled" color="success" size="small">
-                        Ready
-                      </Badge>
-                    )}
-                    {player === state.playerName && (
-                      <Badge appearance="outline" color="brand" size="small">
-                        You
-                      </Badge>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className={styles.form}>
-              <Button
-                appearance={isPlayerReady(state.playerName) ? 'outline' : 'primary'}
-                onClick={handleToggleReady}
-                disabled={state.connectedPlayers.length < 2}
-              >
-                {isPlayerReady(state.playerName) ? 'Not Ready' : 'Ready'}
-              </Button>
-
-              {state.isHost && (
-                <Button
-                  appearance="primary"
-                  onClick={handleStartGame}
-                  disabled={!areAllPlayersReady() || state.connectedPlayers.length < 2}
-                >
-                  Start Game
-                </Button>
-              )}
-
-              <Button
-                appearance="secondary"
-                onClick={leaveRoom}
-              >
-                Leave Room
-              </Button>
-            </div>
-
-            <div className={styles.connectionStatus}>
-              <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
-                Connection Health: {state.connectionHealth.activeConnections}/{state.connectionHealth.totalConnections} active
-              </Text>
-            </div>
-          </div>
-        </Card>
-        </div>
-      </>
-    );
-  }
-
-  // Show setup form
-  return (
-    <div className={styles.container}>
-      <Card>
-        <CardHeader
-          header={
-            <Text size={500} weight="semibold">
-              Multiplayer Setup
-            </Text>
-          }
-        />
-        
-        <div className={styles.tabPanel}>
-          <TabList selectedValue={selectedTab} onTabSelect={handleTabSelect}>
-            <Tab value="create" icon={<Add24Regular />}>
-              Create Room
-            </Tab>
-            <Tab value="join" icon={<Link24Regular />}>
-              Join Room
-            </Tab>
-          </TabList>
-
-          {isConnecting ? (
-            <div className={styles.loadingContainer}>
-              <Spinner size="medium" />
-              <Text>
-                {selectedTab === 'create' ? 'Creating room...' : 'Joining room...'}
-              </Text>
-            </div>
+        <div className={styles.builder}>
+          {mineChosen ? (
+            <SetupScreen
+              eyebrow="Pazaak · online"
+              title="Side deck locked in"
+              lead="Waiting for your opponent to finish choosing their side deck."
+              footer={<Spinner size="small" label="Waiting…" />}
+            >
+              {null}
+            </SetupScreen>
           ) : (
-            <div className={styles.form}>
-              <Field label="Your Name" required>
-                <Input
-                  value={playerName}
-                  onChange={(_, data) => setPlayerName(data.value)}
-                  placeholder="Enter your name"
-                />
-              </Field>
-
-              {selectedTab === 'join' && (
-                <Field label="Room ID" required>
-                  <Input
-                    value={roomId}
-                    onChange={(_, data) => setRoomId(data.value)}
-                    placeholder="Enter room ID"
-                  />
-                </Field>
-              )}
-
-              <Button
-                appearance="primary"
-                onClick={selectedTab === 'create' ? handleCreateRoom : handleJoinRoom}
-                disabled={!playerName.trim() || (selectedTab === 'join' && !roomId.trim())}
-              >
-                {selectedTab === 'create' ? 'Create Room' : 'Join Room'}
-              </Button>
-            </div>
+            <SideDeckSelection playerName={state.playerName} sideCards={sideCards} onSelectionComplete={selectSideDeck} />
           )}
         </div>
-      </Card>
-    </div>
+      </div>
+    );
+  }
+
+  const nameField = (
+    <Input className={styles.input} size="large" value={name} maxLength={24} placeholder="Your name" aria-label="Your name" onChange={(_, d) => setName(d.value)} />
+  );
+
+  // ---------------- host or join ----------------
+  if (!state.roomId) {
+    return (
+      <SetupScreen
+        eyebrow="Pazaak · online"
+        title="Challenge a friend"
+        lead="Host a table and share the room code, or join a friend's table."
+        footer={(
+          <>
+            <Button size="large" appearance="subtle" className={styles.cta} icon={<Book20Regular />} onClick={onOpenRules}>How to play</Button>
+            <Button size="large" appearance="subtle" className={styles.cta} onClick={onExit}>Back</Button>
+          </>
+        )}
+      >
+        <SetupSection title="Your name">{nameField}</SetupSection>
+        <SetupSection title="Host a table">
+          <div className={styles.row}>
+            <Button appearance="primary" size="large" className={styles.cta} disabled={busy} onClick={host} icon={<ArrowRight24Regular />} iconPosition="after">Create room</Button>
+          </div>
+        </SetupSection>
+        <SetupSection title="Join a table">
+          <div className={styles.row}>
+            <Input
+              className={styles.input}
+              size="large"
+              value={joinCode}
+              maxLength={8}
+              placeholder="Room code"
+              aria-label="Room code"
+              onChange={(_, d) => setJoinCode(d.value.toUpperCase())}
+              onKeyDown={e => { if (e.key === 'Enter') void join(); }}
+            />
+            <Button size="large" className={styles.cta} disabled={busy || normaliseCode(joinCode).length !== 6} onClick={join}>Join</Button>
+          </div>
+        </SetupSection>
+        {busy && <Spinner size="small" label="Connecting…" />}
+        {error && <Text className={styles.error} role="alert">{error}</Text>}
+      </SetupScreen>
+    );
+  }
+
+  // ---------------- lobby ----------------
+  const me = state.playerName;
+  const meReady = isPlayerReady(me);
+  const full = state.connectedPlayers.length >= 2;
+  return (
+    <SetupScreen
+      eyebrow="Pazaak · online lobby"
+      title={state.isHost ? 'Your table is open' : `${state.connectedPlayers[0] ?? 'The host'}'s table`}
+      lead={state.isHost
+        ? 'Share this room code. Your friend chooses Pazaak → Multiplayer → Join and types it in. When you are both ready, start the game.'
+        : state.isConnected ? 'Mark yourself ready. The host will start the game.' : 'Connecting to the table…'}
+      footer={(
+        <>
+          <Button appearance={meReady ? 'outline' : 'primary'} size="large" className={styles.cta} disabled={!full} onClick={() => setPlayerReady(!meReady)}>
+            {meReady ? 'Not ready' : 'Ready'}
+          </Button>
+          {state.isHost && (
+            <Button appearance="primary" size="large" className={styles.cta} disabled={!full || !areAllPlayersReady()} onClick={startGame} icon={<ArrowRight24Regular />} iconPosition="after">
+              Start the game
+            </Button>
+          )}
+          <Button size="large" appearance="subtle" className={styles.cta} icon={<Dismiss20Regular />} onClick={leaveRoom}>{state.isHost ? 'Close room' : 'Leave'}</Button>
+          <Button size="large" appearance="subtle" className={styles.cta} onClick={exit}>Back</Button>
+        </>
+      )}
+    >
+      <SetupSection title="Room code">
+        <div className={styles.row}>
+          <span className={styles.code} aria-label={`Room code ${code.split('').join(' ')}`}>{code}</span>
+          <Tooltip content="Copy room code" relationship="label">
+            <Button icon={<Copy20Regular />} onClick={() => { void navigator.clipboard?.writeText(code); }} />
+          </Tooltip>
+        </div>
+      </SetupSection>
+
+      <SetupSection title="Players">
+        <div className={styles.seats}>
+          {state.connectedPlayers.map((p, i) => (
+            <div key={p} className={styles.seat}>
+              <Text weight="semibold">{p}</Text>
+              {i === 0 && <Badge appearance="tint">host</Badge>}
+              {isPlayerReady(p) && <Badge appearance="filled" color="success">Ready</Badge>}
+              {p === me && <Text size={200}>you</Text>}
+            </div>
+          ))}
+          {!full && <div className={styles.seat}><Text>Waiting for a challenger…</Text></div>}
+        </div>
+      </SetupSection>
+    </SetupScreen>
   );
 };
 

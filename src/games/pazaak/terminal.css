@@ -151,6 +151,10 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* overflow: hidden (needed for the ellipsis) clips at the line box, and the display font's caps
+     and glow reach above it: give the line room so the tops of the letters aren't shaved off */
+  line-height: 1.45;
+  padding-block: 0.08em;
 }
 
 .pz-chip {

@@ -155,7 +155,7 @@ const AppContent = () => {
       case 'pazaak-multiplayer':
         return multiplayer.state.gamePhase === 'playing'
           ? <PazaakGameLayout initialMode="multiplayer" onOpenMultiplayer={() => navigate('pazaak-multiplayer')} onOpenRules={() => setRulesFor('pazaak')} onExit={() => exitGame('pazaak-multiplayer')} />
-          : <MultiplayerSetup onGameStart={() => { /* screen switches when the multiplayer phase becomes 'playing' */ }} />;
+          : <MultiplayerSetup onExit={() => exitGame('pazaak-multiplayer')} onOpenRules={() => setRulesFor('pazaak')} />;
       case 'sabacc':
         return <SabaccGameLayout onExit={() => exitGame('sabacc')} onOpenRules={() => setRulesFor('sabacc')} onOpenMultiplayer={() => navigate('sabacc-multiplayer')} />;
       case 'sabacc-multiplayer':
